@@ -1,0 +1,171 @@
+# Progress
+
+## 2026-12-26 — Social Winter of Code Season 7
+- LavBuddy is a selected SWoC Season 7 project. Added labels `SWoC27`, `Easy` (+20), `Medium` (+30) and `Hard` (+40), following swoc.in's scoring and the tag other Season 7 projects use (SWoC hasn't published official label names).
+- 19 new SWoC issues (#111–#129: 8 Easy, 8 Medium, 3 Hard), mostly around the leaderboard and README card, and 16 existing unassigned issues tagged.
+- `docs/SWOC.md`: dates, points, labels, how to take part and fair-play rules; linked from CONTRIBUTING and the README.
+- LavBuddy Bot's daily issues now also get `SWoC27` and the matching SWoC difficulty label.
+
+## 2026-12-18 — LavBuddy Bot
+- New maintainer bot on GitHub Actions (D-019, docs/Bot.md): Claude reviews every PR with inline suggestions and a verdict; PRs that are approved and green are squash-merged automatically; new issues are labelled and answered; `/assign` self-assignment with 7-day reminders and 10-day unassign; one new contributor issue every other day with rotating difficulty; stale PR cleanup; Dependabot with patch/minor auto-merge; owner-only `@claude` for real work.
+- Maintainer commands: `/merge`, `/lgtm`, `/hold`, `/review`, `/close`, `/label`, `/assign`.
+- Scripts in `.github/bot/` with `node --test` unit tests, run in CI and `npm run check`.
+
+## 2026-12-18 — Live leaderboard
+- New public page `/leaderboard` with a "Leaderboard" link in the top navbar (trophy button on mobile) and the app sidebar; the landing page is unchanged (T-024, D-017).
+- Checking a rank needs GitHub sign-in and always ranks the signed-in account; after sign-in the check runs automatically on return. Rows link to each GitHub profile; the board refreshes every 20 s.
+- Server: `api/leaderboard.ts` + `src/server/` (rules, Neon and in-memory stores). Limits: 3 checks per account per 24 h; >10 checks in 10 min or >30 in 24 h from one IP blocks it for 24 h.
+- Database: new Neon project `gitbuddy` (Postgres 17, us-east-1), migration `001_leaderboard.sql` applied; `DATABASE_URL` and `LEADERBOARD_SALT` set on Vercel (Production).
+- Landing nav and footer moved to `components/SiteChrome.tsx` so both public pages share them.
+- Fix: `api/` runs on Vercel as native ES modules, so relative imports in the leaderboard function graph use `.js` extensions (the first deploy failed with FUNCTION_INVOCATION_FAILED).
+- The check panel is now a username field and a "Check rank" button; signed-out users are sent to GitHub sign-in and the check runs on return. Signing in as a different account checks that account (you can only check your own rank).
+- Fix (D-019): signed-in users had no GitHub login in their session, so "Check rank" bounced through GitHub and did nothing. The login is now kept at sign-in, the rank check verifies identity from the GitHub token, and signing in after sign-out shows GitHub's account picker. Tested end to end locally with GitHub faked: sign in from the leaderboard, automatic check, second check, sign out.
+- Leaderboard mobile pass (checked on iPhone SE, iPhone 13 and Galaxy S9+):
+  - Nothing is cut off at 320 px wide.
+  - Long names are shortened with "…", and each row shows its league.
+  - Before a check, the board comes first and a compact "your card" note sits below it.
+  - Every button is at least 32 px tall.
+  - The username field uses 16 px text, so iOS Safari doesn't zoom in.
+  - The top bar says "Open app" on narrow phones.
+- Leaderboard page compacted to fit one screen: the intro and rules text are gone, the heading sits beside the form, rows are tighter, the board scrolls inside the frame on desktop, badges are small chips, and the README snippet is behind a "Add this card to your GitHub README" toggle.
+- Fix: "Check rank" now shows "Opening GitHub…" while sign-in starts, shows an error if sign-in can't start (it failed silently before), and confirms a finished check with your rank and a link to your card.
+- LavBuddy Pulse (D-018): own activity score out of 100 over the last 12 months, six leagues, levels and 11 badges. Stats from one GitHub GraphQL request with the user's own token. Migrations `002` and `003` applied.
+- "Your card" box beside the board (rank, Pulse, stats, badges) and `GET /api/card`, an SVG rank card with a copyable README snippet.
+
+## 2026-12-16 — Launch video
+- 20-second launch video made from the real app (Repo Buddy verdict, Programs, profile score), with an original soundtrack.
+- Added to the landing page as a "Demo" section (`/media/gitbuddy-demo.mp4`, 3.3 MB, poster image, loads only on play) and to the README (poster linking to the demo).
+- `vercel.json`: `/media/` excluded from the SPA rewrite.
+
+## 2026-12-16 — Rebrand to GitBuddy
+- Repository renamed to `Sandipxg/GitBuddy`; links updated in the app, README, CONTRIBUTING, CHANGELOG and issue templates.
+- New production address: https://gitbuddy-project.vercel.app (page metadata, README, Setup, CHANGELOG; Vercel `BETTER_AUTH_URL` updated).
+- Product renamed to GitBuddy (D-016): top bar, landing, sign-in, page titles, PDF reports, OAuth app name, page metadata, README, CONTRIBUTING and docs. Wordmark "Git" + violet "Buddy".
+- Removed the sidebar's Collapse option: the labelled sidebar is the only desktop layout.
+
+## 2026-12-16 — Labelled sidebar
+- Owner found the icon-only rail hard to use. The sidebar is now 15rem wide with a name next to every icon, grouped under Profiles and Open source; the breadcrumb lines up with the content.
+- A Collapse button at the bottom switches to the slim icon rail (with tooltips) and the choice is remembered. Mobile keeps the labelled drawer.
+
+## 2026-12-16 — Interface scale
+- Owner reported the UI looked zoomed out (small buttons and text) on every page. Root font size now steps 16 → 19px with screen width, and all layout sizes moved from px to rem, so everything scales together.
+- Wider content (80rem), bigger buttons and icons, a minimum label size, consistent page-title sizes, a narrower landing headline that no longer wraps to five lines.
+- Mobile: the score card no longer overflows, and the landing preview's URL bar stays on one line.
+- PDF export keeps a fixed 16px base.
+
+## 2026-12-16 — Contributor onboarding
+- 30 new issues (#31–#60) labelled by difficulty, type and area; `hacktoberfest` and `gssoc` labels on open issues.
+- Merged community PRs #61 (issue/PR templates), #62 ("Open issues + PRs" label) and #63 (Vercel URLs in page metadata); review requested on #17.
+- README: contributor call-to-action, issue links by difficulty, program badges, contributors image. CONTRIBUTING.md rewritten (assignment rule, run without OAuth, review times); CODE_OF_CONDUCT.md added.
+- Repository description, topics and Discussions must be set by the owner in GitHub settings (not possible from automation).
+- README screenshots refreshed for design v3, with a new landing page shot (T-021).
+- Version 2.0.0: `CHANGELOG.md` added; pinned "Start here" roadmap issue #67.
+
+## 2026-12-16 — Design v3 (PR 29)
+- Owner rejected design v2 and three canvas directions, then supplied a mock-up; this implements it (T-022, D-014).
+- New tokens: indigo-navy + violet + cyan, Inter + Plus Jakarta Sans; violet glow backgrounds.
+- New shell: full-width top bar (breadcrumb, API requests left, theme, avatar menu) over a 68 px icon rail with tooltips; labelled drawer on mobile.
+- Landing: two-column hero with tilted product preview and black "Continue with GitHub"; brand-palette charts; hexagon achievement badges; score card with tier pill; violet-vs-cyan comparisons.
+- React Bits (T-023, D-015): Aurora hero and sign-in backgrounds, rotating hero phrase, shiny "New" pill, looping programs strip, tilting product preview, spotlight feature and tool cards, star-border CTA, count-up stat numbers. Switched `framer-motion` → `motion`.
+- Owner approved and merged.
+- Next: refresh README screenshots (T-021).
+
+## 2026-12-15 — Compulsory GitHub sign-in (PR 28)
+- Sign-in with GitHub is now required for `/app` and every tool; the landing page stays public (T-020, D-013).
+- `api/auth.ts`: Better Auth as one Vercel function, GitHub provider, cookie-only sessions (no database); a Vite plugin serves it in `dev` and `preview`.
+- `AuthGate`, `/signin` page (error messages, setup notice when env vars are missing), user menu in the sidebar, landing CTAs switch to "Continue with GitHub" / "Open the app".
+- The pasted personal token is gone: the signed-in user's OAuth token is used, kept in memory only and never persisted. Settings now shows the account and sign-out.
+- Next: set up the GitHub OAuth App and Vercel env vars ([Setup](./Setup.md#deploy)), then refresh README screenshots (T-021).
+
+## 2026-12-15 — Page polish (PR 13)
+- Every tool page has the same header (eyebrow, title, description) and an empty state with examples before anything is searched (T-019).
+- One monospace style for small uppercase labels and lighter heading weights across pages (`styles/polish.css`, loaded last).
+- Repo Buddy: Lucide criteria cards, brand-tinted programs strip, smaller section headings.
+- Mobile drawer no longer leaks a shadow when closed.
+
+## 2026-12-15 — Design v2 and landing page (PR 12)
+- New design system (D-012): zinc surfaces, emerald brand, Geist / Geist Mono, Lucide icons, quieter buttons and chips (T-017).
+- App shell: grouped sidebar (Profiles, Repositories, Open source), API usage and settings in the sidebar footer, breadcrumb top bar, mobile drawer.
+- Every page now opens with a left-aligned page header; the app home moved to `/app` with one search box for users or `owner/repo`, a tools grid and recents.
+- Landing page at `/` (T-018): hero with an HTML product preview, programs strip, features, Repo Buddy spotlight, how it works, scoring, FAQ, CTA, footer.
+- Next: page-by-page polish (T-019), then GitHub sign-in (T-020).
+
+## 2026-12-15 — My contributions (PR 11)
+- `/contributions/:user` (T-016): a user's merged pull requests to repositories they don't own (three search requests).
+- `lib/contributions.ts` credits each PR to programs: Hacktoberfest by October + label/topic, GSSoC by label (year from "gssoc24"), CNCF/Apache/Mozilla/Python by organization (D-011).
+- Page: stats, program credit cards that filter the list, merged-per-month chart, top projects with Repo Buddy links, PR list, "Copy as Markdown" for a CV.
+- Entry points: "Contributions →" on profile analyses and a chip on the Programs landing page.
+
+## 2026-12-15 — Repo comparison (PR 10)
+- `/repo-compare/:o1/:r1/:o2/:r2` (T-015):
+  - A recommendation ("X looks like the better pick") with its top three reasons.
+  - Both verdicts side by side.
+  - The five beginner checks aligned, with winners marked.
+  - Twelve metrics, each labelled higher/lower is better.
+  - Both repos' warnings.
+- Entry points: "Compare with another repo" on every report, and a "Compare two repos" chip on the Repo Buddy landing page.
+- `ComparisonSearch` is now generic (parser, labels, messages), shared by profile and repo comparison.
+
+## 2026-12-15 — Issue filters (PR 9)
+- Program and organization pages can filter open issues by difficulty (easy / medium / hard label families), opened within, comment count and "no linked PR yet", sorted newest, recently updated or fewest comments (T-014).
+- Presets: "Fresh, unclaimed & easy", "Nobody has replied", "Ready for more". Every filter is a GitHub search qualifier, so counts stay accurate and "All on GitHub" opens the same search.
+- Issues show a difficulty chip, a "New" flag (≤ 7 days) and "No replies yet".
+
+## 2026-12-15 — Programs & organizations (PR 8)
+- New `/programs` section (T-013): GSoC, GSSoC, CNCF, Hacktoberfest, Apache, Mozilla, Python and first-timers. Each shows open unassigned beginner issues and active projects, plus official links and caveats.
+- Any GitHub organization at `/programs/org/:login`. CNCF projects and past GSoC orgs appear as chips that open their organization view.
+- Repo reports show "Part of" badges (e.g. CNCF, GSSoC, Hacktoberfest); the Repo Buddy landing page links every program.
+- GitHub's secondary (burst) search limit now shows a clear "wait a minute" message; header nav fits four items on 360 px screens.
+- Decision D-010; backlog ideas added to Tasks.
+
+## 2026-12-15 — Repo Buddy (PR 7)
+- New section at `/repo` and `/repo/:owner/:name` (T-012): repository analytics (stars, contributors, commit activity, PR merge stats, languages, top contributors, releases).
+- Beginner-friendliness score out of 100 with five explained checks, a verdict, warnings and step-by-step "your first contribution" guide; beginner issues are found through the repo's own labels.
+- Discovery: search active repos with good-first / help-wanted issues by language, topic, size and recency, with quick-pick presets.
+- Linked from the home page, header nav and every original repo in the profile analyzer's list. Decision D-009.
+- Tests: 96 passing (22 new for `repoBuddy.ts`, repo URL parsing and routes).
+
+## 2026-12-15 — README & docs refresh (PR 6)
+- Rewrote the root README: current features, stack table, architecture diagram, scripts, docs links (T-011).
+- New dark-theme screenshots, including the comparison insights view.
+- Roadmap: ticked shipped items (token, caching, rate-limit errors, shareable URLs); Aim Definition of Done met.
+- Next: backlog — events feed, team dashboards, Playwright smoke tests.
+
+## 2026-12-15 — Insights features (PR 5)
+- New `lib/insights.ts` (tested): achievements from profile data, language overlap (Jaccard), six-axis radar scores (T-008, T-009).
+- Analyzer: "Highlights" card with earned badges and the top three original repositories; JSON export of the analysed data.
+- Comparison: "Skill shape" radar chart and shared-language bars.
+- Removed a stray screenshot committed in PR 4; root `*.png` is now git-ignored.
+- Next: README refresh (T-011).
+
+## 2026-12-15 — UI overhaul (PR 4)
+- Replaced `index.css` / `App.css` / `Home.css` (~2,800 lines, much of it dead or global element overrides) with a token-based design system in `src/styles/` (T-007).
+- New home page: search-first hero, example profiles, tool cards, feature grid, "how the score works" with the tier ladder.
+- Fixed the mobile layout (profile card overflowed at 390 px); verified 390 px and 1300 px in light and dark.
+- **Fix:** comparison PDF showed broken avatars (export started before the avatars were converted to data URLs).
+- Added component tests for `SearchBar` and `RepoList` (66 tests).
+- Next: comparison/analyzer feature extras (T-008, T-009).
+
+## 2026-12-15 — Routing & app shell (PR 3)
+- URL routes `/analyze/:user` and `/compare/:a/:b` with a tiny History-API router; browser back/forward works; share button copies the link (T-005).
+- Sticky header with Analyze / Compare nav, live rate-limit pill, settings dialog (token is validated before saving, clear cache / recents) (T-006).
+- Recent profiles and comparisons (persisted, max 8) shown as chips.
+- Search accepts profile URLs / @handles, validates input, `/` focuses it; document title follows the page.
+- Every file is now TypeScript (T-010); scoped the old global `form` / `input` CSS and removed leftover Vite template CSS.
+- Found: profile card overflows on mobile (390 px) — fix planned in T-007.
+- Next: UI refresh (T-007).
+
+## 2026-12-15 — Data layer (PR 2)
+- Added `src/lib` (typed): `analytics.ts`, `github.ts`, `compare.ts`, `format.ts`, `languageColors.ts` with unit tests (T-002).
+- GitHub client paginates repos up to 500 (was silently capped at 100 because of `per_page=200`), maps 404 / 401 / rate limit / network to typed errors, supports an optional token (T-003).
+- TanStack Query caches profiles (persisted to sessionStorage for 1 h); comparisons reuse the analyzer cache (T-004).
+- **Fix:** comparison used a different "final score" (stars + forks + watchers) than the analyzer; both now use the same formula, shown as a breakdown.
+- Analyzer: tier progress, score breakdown, "active in last 90 days", hireable badge; repo list gained language filter, hide-forks, topics, licence and archived tags.
+- Next: URL routing + settings/recent searches (T-005, T-006).
+
+## 2026-12-15
+- Set up TypeScript (strict, `allowJs`), typed ESLint, Vitest + Testing Library, and a GitHub Actions CI workflow (T-001).
+- Fixed existing lint errors; removed dead files (duplicate language utils, unused `StatCard`, `repoUtils`, Vite logo).
+- Split vendor bundles (react / charts / motion) — no single chunk over 500 kB.
+- Created `/docs` (moved `ARCHITECTURE.md` and `ROADMAP.md` into it).
+- Next: typed analytics module with tests (T-002).

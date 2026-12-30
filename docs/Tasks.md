@@ -1,0 +1,42 @@
+# Tasks
+
+_Last updated: 2026-12-18_
+
+## 🟡 In progress
+
+## 🔜 Up next
+
+## 🧊 Backlog
+- [ ] Watchlist: save repos and get a summary of new beginner issues since last visit
+- [ ] More programs (LFX Mentorship, Outreachy, MLH Fellowship, Season of KDE) once data sources are confirmed
+- [ ] Recent activity (events API) feed
+- [ ] Team dashboards (3+ profiles)
+- [ ] Playwright smoke tests
+
+## ✅ Done (recent)
+- [x] T-025 LavBuddy Bot: Claude PR reviews, auto-merge, triage, assignments, issue every other day (2026-12-18)
+- [x] T-024 Live leaderboard at /leaderboard: GitHub sign-in to check, 3 checks/day, 24 h IP blocks, Neon Postgres, Pulse ranking, badges, README rank card (2026-12-18)
+- [x] T-021 README screenshots refreshed for design v3, plus a landing page shot (2026-12-16)
+- [x] Netlify leftovers removed: canonical/OG URLs point to Vercel, `public/_redirects` deleted (#63, community PR) (2026-12-16)
+- [x] T-023 React Bits components: Aurora, Rotating/Shiny Text, Logo Loop, Tilted/Spotlight Card, Star Border, Count Up (2026-12-16)
+- [x] T-022 Design v3 from the owner's mock-up: indigo/violet tokens, top bar + icon rail, two-column landing hero (2026-12-16)
+- [x] T-020 Compulsory sign-in with GitHub: Better Auth function, AuthGate, sign-in page, user menu, token in memory only (2026-12-15)
+- [x] T-019 Page polish on design v2: page headers, empty states, labels, Repo Buddy criteria (2026-12-15)
+- [x] T-017 Design v2: tokens, Geist, Lucide, sidebar app shell, page headers, app home at /app (2026-12-15)
+- [x] T-018 Landing page at / with product preview, features, FAQ (2026-12-15)
+- [x] T-016 My contributions: merged PRs to other projects, program credits, CV Markdown (2026-12-15)
+- [x] T-015 Repo Buddy compare: two repos side by side with a recommendation (2026-12-15)
+- [x] T-014 Issue filters on program pages: difficulty, age, comments, linked PR, presets (2026-12-15)
+- [x] T-013 Programs & organizations: GSoC, GSSoC, CNCF, Hacktoberfest, Apache, Mozilla, Python, first-timers, any org (2026-12-15)
+- [x] T-012 Repo Buddy: repo analytics, beginner verdict, next steps, project discovery (2026-12-15)
+- [x] T-011 README refresh with new screenshots (2026-12-15)
+- [x] T-009 Analyzer extras: achievements, top repos, JSON export (2026-12-15)
+- [x] T-008 Comparison upgrades: skill-shape radar, language overlap (2026-12-15)
+- [x] T-007 UI refresh: design tokens, new home page, responsive layouts, dark/light polish (2026-12-15)
+- [x] T-010 All source migrated to TypeScript (2026-12-15)
+- [x] T-006 Settings dialog (token, clear cache), rate-limit indicator, recent searches (2026-12-15)
+- [x] T-005 URL routing with shareable links and working back button (2026-12-15)
+- [x] T-004 TanStack Query (sessionStorage-persisted) for caching + dedupe; data components migrated to TSX (2026-12-15)
+- [x] T-003 GitHub API client: pagination up to 500 repos, typed errors incl. rate limit, token support (2026-12-15)
+- [x] T-002 Typed domain logic with unit tests; one score formula for analyzer + comparison (2026-12-15)
+- [x] T-001 Tooling foundation: TypeScript, Vitest, typed ESLint, CI, docs folder (2026-12-15)

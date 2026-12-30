@@ -1,0 +1,52 @@
+{
+  "owner": "kundurukarthik15-gif",
+  "botName": "LavBuddy Bot",
+  "footer": "",
+  "labels": {
+    "lgtm": "bot: lgtm",
+    "changesRequested": "bot: changes requested",
+    "readyToMerge": "ready to merge",
+    "doNotMerge": "do-not-merge",
+    "needsInfo": "needs info",
+    "botIssue": "bot: suggested"
+  },
+  "review": {
+    "maxDiffBytes": 200000,
+    "skipAuthors": ["dependabot[bot]", "renovate[bot]"]
+  },
+  "autoMerge": {
+    "enabled": true,
+    "mergeMethod": "squash",
+    "requiredChecks": ["Lint · Typecheck · Test · Build"],
+    "ignoreChecks": ["Vercel", "Vercel Preview Comments"],
+    "botApproved": {
+      "enabled": true,
+      "maxChangedLines": 1000,
+      "minAgeHours": 1.5,
+      "protectedPaths": [".github/", "api/", "db/", "src/server/", "package.json", "package-lock.json", "vercel.json", "vite.config.ts", ".env.example"]
+    },
+    "dependabot": {
+      "enabled": true,
+      "allowedUpdates": ["patch", "minor"]
+    },
+    "deleteBranchAfterMerge": true
+  },
+  "thanks": {
+    "enabled": true,
+    "since": "2026-12-26T00:00:00Z",
+    "message": "Thanks for your contribution.\n\nYou can pick a new issue and start working on it. Feel free to contact me if you get stuck at any point."
+  },
+  "dailyIssue": {
+    "enabled": true,
+    "everyNDays": 2,
+    "dayOffset": 0,
+    "difficultyCycle": ["easy", "easy", "medium", "easy", "medium", "hard"],
+    "extraLabels": ["hacktoberfest", "gssoc", "SWoC27"],
+    "trailLabels": { "easy": "Easy", "medium": "Medium", "hard": "Hard" }
+  },
+  "assignment": {
+    "maxOpenPerUser": 2,
+    "reminderDays": 7,
+    "unassignDays": 10
+  }
+}

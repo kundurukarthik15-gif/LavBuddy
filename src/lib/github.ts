@@ -1,0 +1,660 @@
+import type {
+  DiscoverRepo,
+  ContributionPR,
+  ContributionRepoMeta,
+  ContributionsData,
+  DiscoverIssue,
+  DiscoverIssueResult,
+  DiscoverResult,
+  GitHubEvent,
+  GitHubLicense,
+  GitHubProfile,
+  GitHubRepo,
+  GitHubUser,
+  RateLimitInfo,
+  RepoCommit,
+  RepoDetails,
+  RepoInsights,
+  RepoIssue,
+  RepoPull,
+  RepoRelease,
+} from "./types";
+import { BEGINNER_LABEL_RE, HELP_LABEL_RE } from "./repoBuddy";
+
+export const GITHUB_API = "https://api.github.com";
+const PER_PAGE = 100;
+/** Hard cap on repository pages per profile (5 × 100 = 500 repos). */
+export const MAX_REPO_PAGES = 5;
+
+export type GitHubErrorKind = "not_found" | "rate_limited" | "unauthorized" | "network" | "invalid" | "unknown";
+
+export class GitHubApiError extends Error {
+  readonly kind: GitHubErrorKind;
+  readonly status: number;
+  readonly rateLimit: RateLimitInfo | null;
+
+  constructor(kind: GitHubErrorKind, message: string, status = 0, rateLimit: RateLimitInfo | null = null) {
+    super(message);
+    this.name = "GitHubApiError";
+    this.kind = kind;
+    this.status = status;
+    this.rateLimit = rateLimit;
+  }
+}
+
+export interface RequestOptions {
+  /** Optional personal access token (raises the limit from 60 to 5 000 requests/hour). */
+  token?: string | null;
+  signal?: AbortSignal;
+  /** Called with the latest rate-limit headers after every response. */
+  onRateLimit?: (info: RateLimitInfo) => void;
+  fetchImpl?: typeof fetch;
+}
+
+/* ----------------------------------------------------------------------------
+ * Username helpers
+ * ------------------------------------------------------------------------- */
+
+const USERNAME_RE = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+
+/**
+ * Accepts "octocat", "@octocat", "github.com/octocat" or a full profile URL and
+ * returns the bare username, or null when the input can't be a GitHub login.
+ */
+export function normalizeUsername(input: string | null | undefined): string | null {
+  if (!input) return null;
+  let value = input.trim();
+  const urlMatch = value.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#\s]+)/i);
+  if (urlMatch) value = urlMatch[1];
+  value = value.replace(/^@/, "").replace(/\/+$/, "");
+  return USERNAME_RE.test(value) ? value : null;
+}
+
+/* ----------------------------------------------------------------------------
+ * Low-level request
+ * ------------------------------------------------------------------------- */
+
+export function parseRateLimit(headers: Headers): RateLimitInfo | null {
+  const limit = headers.get("x-ratelimit-limit");
+  const remaining = headers.get("x-ratelimit-remaining");
+  const reset = headers.get("x-ratelimit-reset");
+  if (limit === null || remaining === null || reset === null) return null;
+  return {
+    limit: Number(limit),
+    remaining: Number(remaining),
+    resetAt: Number(reset) * 1000,
+  };
+}
+
+interface InternalOptions extends RequestOptions {
+  /** Message for a 404 (defaults to the user-not-found message). */
+  notFoundMessage?: string;
+}
+
+async function request<T>(path: string, opts: InternalOptions = {}): Promise<T> {
+  const doFetch = opts.fetchImpl ?? fetch;
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+
+  let res: Response;
+  try {
+    res = await doFetch(`${GITHUB_API}${path}`, {
+      headers,
+      signal: opts.signal,
+    });
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    throw new GitHubApiError("network", "Could not reach GitHub. Check your connection and try again.");
+  }
+
+  const rateLimit = parseRateLimit(res.headers);
+  // The search API has its own, much smaller bucket; only the core bucket drives the header pill.
+  const resource = res.headers.get("x-ratelimit-resource");
+  if (rateLimit && (!resource || resource === "core")) opts.onRateLimit?.(rateLimit);
+
+  if (res.status === 204) return null as T;
+  if (res.ok) return (await res.json()) as T;
+
+  if (res.status === 404) {
+    throw new GitHubApiError("not_found", opts.notFoundMessage ?? "That GitHub user doesn't exist.", 404, rateLimit);
+  }
+  if (res.status === 401) {
+    throw new GitHubApiError(
+      "unauthorized",
+      "Your GitHub sign-in has expired. Sign out and sign in again.",
+      401,
+      rateLimit,
+    );
+  }
+  let body: { message?: string } | null = null;
+  try {
+    body = (await res.json()) as { message?: string };
+  } catch {
+    /* ignore non-JSON bodies */
+  }
+  // Primary limit (remaining = 0), 429, or GitHub's "secondary rate limit" for bursts of searches.
+  if (
+    (res.status === 403 || res.status === 429) &&
+    (rateLimit?.remaining === 0 || res.status === 429 || /rate limit/i.test(body?.message ?? ""))
+  ) {
+    const secondary = rateLimit !== null && rateLimit.remaining > 0 && res.status !== 429;
+    throw secondary
+      ? new GitHubApiError("rate_limited", "GitHub is slowing down rapid searches. Wait a minute and try again.", res.status, null)
+      : new GitHubApiError("rate_limited", "GitHub's API rate limit was reached.", res.status, rateLimit);
+  }
+  throw new GitHubApiError("unknown", body?.message || `GitHub returned an error (${res.status}).`, res.status, rateLimit);
+}
+
+/* ----------------------------------------------------------------------------
+ * Public API
+ * ------------------------------------------------------------------------- */
+
+/** Keep only the fields the app uses, so cached profiles stay small. */
+export function slimUser(u: GitHubUser): GitHubUser {
+  return {
+    login: u.login,
+    id: u.id,
+    name: u.name ?? null,
+    avatar_url: u.avatar_url,
+    html_url: u.html_url,
+    bio: u.bio ?? null,
+    company: u.company ?? null,
+    blog: u.blog ?? null,
+    location: u.location ?? null,
+    email: u.email ?? null,
+    twitter_username: u.twitter_username ?? null,
+    hireable: u.hireable ?? null,
+    type: u.type,
+    public_repos: u.public_repos ?? 0,
+    public_gists: u.public_gists ?? 0,
+    followers: u.followers ?? 0,
+    following: u.following ?? 0,
+    created_at: u.created_at,
+    updated_at: u.updated_at,
+  };
+}
+
+export function slimRepo(r: GitHubRepo): GitHubRepo {
+  return {
+    id: r.id,
+    name: r.name,
+    full_name: r.full_name,
+    html_url: r.html_url,
+    description: r.description ?? null,
+    fork: !!r.fork,
+    archived: !!r.archived,
+    language: r.language ?? null,
+    topics: r.topics ?? [],
+    homepage: r.homepage ?? null,
+    license: r.license ? { key: r.license.key, name: r.license.name, spdx_id: r.license.spdx_id } : null,
+    stargazers_count: r.stargazers_count ?? 0,
+    forks_count: r.forks_count ?? 0,
+    watchers_count: r.watchers_count ?? 0,
+    open_issues_count: r.open_issues_count ?? 0,
+    size: r.size ?? 0,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+    pushed_at: r.pushed_at ?? null,
+  };
+}
+
+export async function fetchUser(username: string, opts?: RequestOptions): Promise<GitHubUser> {
+  return slimUser(await request<GitHubUser>(`/users/${encodeURIComponent(username)}`, opts));
+}
+
+/**
+ * Fetches public repositories, following pagination up to `MAX_REPO_PAGES`.
+ * Pages are requested in parallel based on the profile's `public_repos` count.
+ */
+export async function fetchAllRepos(
+  username: string,
+  publicRepos: number,
+  opts?: RequestOptions,
+): Promise<{ repos: GitHubRepo[]; truncated: boolean }> {
+  const pages = Math.min(MAX_REPO_PAGES, Math.max(1, Math.ceil(publicRepos / PER_PAGE)));
+  const base = `/users/${encodeURIComponent(username)}/repos?per_page=${PER_PAGE}&sort=updated&type=owner`;
+  const results = await Promise.all(
+    Array.from({ length: pages }, (_, i) => request<GitHubRepo[]>(`${base}&page=${i + 1}`, opts)),
+  );
+  const seen = new Set<number>();
+  const repos = results
+    .flat()
+    .filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .map(slimRepo);
+  return { repos, truncated: publicRepos > pages * PER_PAGE };
+}
+
+export async function fetchProfile(username: string, opts?: RequestOptions): Promise<GitHubProfile> {
+  const login = normalizeUsername(username);
+  if (!login) {
+    throw new GitHubApiError("invalid", `"${username}" isn't a valid GitHub username.`);
+  }
+  const user = await fetchUser(login, opts);
+  const { repos, truncated } = await fetchAllRepos(user.login, user.public_repos, opts);
+  return { user, repos, reposTruncated: truncated };
+}
+
+/* ----------------------------------------------------------------------------
+ * Repo Buddy
+ * ------------------------------------------------------------------------- */
+
+const REPO_NAME_RE = /^[\w.-]{1,100}$/;
+
+/**
+ * Accepts "owner/repo", "github.com/owner/repo", a full repository URL (with
+ * extra path segments or ".git") and returns the parts, or null.
+ */
+export function parseRepoRef(input: string | null | undefined): { owner: string; repo: string } | null {
+  if (!input) return null;
+  let value = input.trim().replace(/^git@github\.com:/i, "");
+  value = value.replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//i, "");
+  value = value.split(/[?#]/)[0];
+  const [owner, rawRepo] = value.split("/").filter(Boolean);
+  const repo = rawRepo?.replace(/\.git$/i, "");
+  if (!owner || !repo || !normalizeUsername(owner) || normalizeUsername(owner) !== owner) return null;
+  if (!REPO_NAME_RE.test(repo) || repo === "." || repo === "..") return null;
+  return { owner, repo };
+}
+
+const slimLicense = (l: GitHubLicense | null | undefined): GitHubLicense | null =>
+  l ? { key: l.key, name: l.name, spdx_id: l.spdx_id } : null;
+
+type RawRepo = Omit<RepoDetails, "parent_full_name"> & {
+  parent?: { full_name: string };
+};
+
+export function slimRepoDetails(r: RawRepo): RepoDetails {
+  return {
+    id: r.id,
+    name: r.name,
+    full_name: r.full_name,
+    html_url: r.html_url,
+    description: r.description ?? null,
+    homepage: r.homepage || null,
+    owner: {
+      login: r.owner.login,
+      avatar_url: r.owner.avatar_url,
+      type: r.owner.type,
+    },
+    fork: !!r.fork,
+    archived: !!r.archived,
+    disabled: !!r.disabled,
+    parent_full_name: r.parent?.full_name ?? null,
+    language: r.language ?? null,
+    topics: r.topics ?? [],
+    license: slimLicense(r.license),
+    default_branch: r.default_branch,
+    stargazers_count: r.stargazers_count ?? 0,
+    forks_count: r.forks_count ?? 0,
+    subscribers_count: r.subscribers_count ?? 0,
+    open_issues_count: r.open_issues_count ?? 0,
+    size: r.size ?? 0,
+    has_issues: r.has_issues !== false,
+    has_discussions: !!r.has_discussions,
+    has_wiki: !!r.has_wiki,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+    pushed_at: r.pushed_at ?? null,
+  };
+}
+
+interface RawContributor {
+  login: string;
+  avatar_url: string;
+  html_url: string;
+  contributions: number;
+  type?: string;
+}
+interface RawCommit {
+  sha: string;
+  commit: {
+    author?: { date?: string; name?: string } | null;
+    committer?: { date?: string } | null;
+    message: string;
+  };
+  author?: { login: string } | null;
+}
+interface RawPull {
+  number: number;
+  created_at: string;
+  closed_at: string | null;
+  merged_at: string | null;
+  user?: { login: string } | null;
+  author_association?: string;
+}
+interface RawIssue {
+  number: number;
+  title: string;
+  html_url: string;
+  created_at: string;
+  comments: number;
+  labels: (string | { name?: string })[];
+  assignee?: unknown;
+  assignees?: unknown[];
+  pull_request?: unknown;
+}
+interface RawCommunity {
+  health_percentage?: number;
+  files?: Record<string, { html_url?: string } | null | undefined>;
+}
+interface RawRelease {
+  tag_name: string;
+  name: string | null;
+  html_url: string;
+  published_at: string | null;
+  draft?: boolean;
+}
+
+/** Optional parts of the report: a failure (409 empty repo, 403 too large…) just leaves them null. */
+async function optional<T>(p: Promise<T>): Promise<T | null> {
+  try {
+    return await p;
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    if (err instanceof GitHubApiError && (err.kind === "rate_limited" || err.kind === "unauthorized")) throw err;
+    return null;
+  }
+}
+
+/** Loads a repository plus the activity data Repo Buddy scores (about 9–12 requests). */
+export async function fetchRepoInsights(owner: string, name: string, opts?: RequestOptions): Promise<RepoInsights> {
+  const ref = parseRepoRef(`${owner}/${name}`);
+  if (!ref) throw new GitHubApiError("invalid", `"${owner}/${name}" isn't a valid repository name.`);
+  const base = `/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
+
+  const raw = await request<RawRepo>(base, {
+    ...opts,
+    notFoundMessage: "That repository doesn't exist or is private.",
+  });
+  const repo = slimRepoDetails(raw);
+  // Follow renames/transfers so the remaining calls hit the canonical repo.
+  const canon = `/repos/${repo.full_name.split("/").map(encodeURIComponent).join("/")}`;
+
+  /** Issues under the repo's own beginner / help-wanted labels, which may be older than the latest 100. */
+  const labelledIssues = async (): Promise<RawIssue[]> => {
+    const labels = await request<{ name: string }[]>(`${canon}/labels?per_page=100`, opts);
+    const names = [
+      ...labels.filter((l) => BEGINNER_LABEL_RE.test(l.name)).slice(0, 2),
+      ...labels.filter((l) => HELP_LABEL_RE.test(l.name)).slice(0, 1),
+    ].map((l) => l.name);
+    const pages = await Promise.all(
+      names.map((n) =>
+        optional(request<RawIssue[]>(`${canon}/issues?state=open&per_page=50&labels=${encodeURIComponent(n)}`, opts)),
+      ),
+    );
+    return pages.flatMap((p) => p ?? []);
+  };
+
+  const [languages, contributors, commits, closedPulls, openIssues, labelled, community, releases] = await Promise.all([
+    optional(request<Record<string, number>>(`${canon}/languages`, opts)),
+    optional(request<RawContributor[] | null>(`${canon}/contributors?per_page=100`, opts)),
+    optional(request<RawCommit[]>(`${canon}/commits?per_page=100`, opts)),
+    optional(request<RawPull[]>(`${canon}/pulls?state=closed&sort=updated&direction=desc&per_page=50`, opts)),
+    repo.has_issues
+      ? optional(request<RawIssue[]>(`${canon}/issues?state=open&sort=created&direction=desc&per_page=100`, opts))
+      : Promise.resolve([] as RawIssue[]),
+    repo.has_issues ? optional(labelledIssues()) : Promise.resolve([] as RawIssue[]),
+    optional(request<RawCommunity>(`${canon}/community/profile`, opts)),
+    optional(request<RawRelease[]>(`${canon}/releases?per_page=5`, opts)),
+  ]);
+
+  const file = (k: string) => community?.files?.[k] ?? null;
+
+  return {
+    repo,
+    languages: languages ?? {},
+    contributors:
+      contributors === null
+        ? null
+        : (contributors ?? []).map((c) => ({
+            login: c.login,
+            avatar_url: c.avatar_url,
+            html_url: c.html_url,
+            contributions: c.contributions,
+            bot: c.type === "Bot" || /\[bot\]$/.test(c.login),
+          })),
+    commits:
+      commits?.map<RepoCommit>((c) => ({
+        sha: c.sha,
+        date: c.commit.author?.date ?? c.commit.committer?.date ?? "",
+        author: c.author?.login ?? c.commit.author?.name ?? null,
+        message: c.commit.message.split("\n")[0].slice(0, 140),
+      })) ?? null,
+    closedPulls:
+      closedPulls?.map<RepoPull>((p) => ({
+        number: p.number,
+        created_at: p.created_at,
+        closed_at: p.closed_at,
+        merged_at: p.merged_at,
+        author: p.user?.login ?? null,
+        association: p.author_association ?? "NONE",
+      })) ?? null,
+    openIssues:
+      openIssues === null && !labelled?.length
+        ? null
+        : [...(openIssues ?? []), ...(labelled ?? [])]
+            .filter((i, idx, all) => !i.pull_request && all.findIndex((x) => x.number === i.number) === idx)
+            .map<RepoIssue>((i) => ({
+              number: i.number,
+              title: i.title,
+              html_url: i.html_url,
+              created_at: i.created_at,
+              comments: i.comments,
+              labels: i.labels.map((l) => (typeof l === "string" ? l : (l.name ?? ""))).filter(Boolean),
+              assigned: !!i.assignee || (i.assignees?.length ?? 0) > 0,
+            })),
+    community: community
+      ? {
+          health_percentage: community.health_percentage ?? 0,
+          readme: !!file("readme"),
+          contributing: file("contributing")?.html_url ?? null,
+          code_of_conduct: !!file("code_of_conduct") || !!file("code_of_conduct_file"),
+          license: !!file("license"),
+          issue_template: !!file("issue_template"),
+          pull_request_template: !!file("pull_request_template"),
+        }
+      : null,
+    releases:
+      releases
+        ?.filter((r) => !r.draft)
+        .map<RepoRelease>((r) => ({
+          tag: r.tag_name,
+          name: r.name,
+          html_url: r.html_url,
+          published_at: r.published_at,
+        })) ?? null,
+    fetchedAt: Date.now(),
+  };
+}
+
+type RawSearchRepo = DiscoverRepo;
+
+/** Repository search (used by Repo Buddy's discovery). Search has its own limit: 10/min anonymous, 30/min with a token. */
+export async function searchRepositories(
+  query: string,
+  sort: "stars" | "updated" | "help-wanted-issues" = "stars",
+  opts?: RequestOptions,
+): Promise<DiscoverResult> {
+  const params = new URLSearchParams({
+    q: query,
+    sort,
+    order: "desc",
+    per_page: "24",
+  });
+  const body = await request<{ total_count: number; items: RawSearchRepo[] }>(`/search/repositories?${params}`, opts);
+  return {
+    total: body.total_count,
+    items: body.items.map((r) => ({
+      id: r.id,
+      full_name: r.full_name,
+      html_url: r.html_url,
+      description: r.description ?? null,
+      owner: { login: r.owner.login, avatar_url: r.owner.avatar_url },
+      language: r.language ?? null,
+      topics: (r.topics ?? []).slice(0, 4),
+      stargazers_count: r.stargazers_count ?? 0,
+      forks_count: r.forks_count ?? 0,
+      open_issues_count: r.open_issues_count ?? 0,
+      pushed_at: r.pushed_at ?? null,
+    })),
+  };
+}
+
+interface RawSearchIssue {
+  id: number;
+  number: number;
+  title: string;
+  html_url: string;
+  repository_url: string;
+  labels: (string | { name?: string })[];
+  comments: number;
+  created_at: string;
+}
+
+/** Issue search (used by Programs & organizations). Shares the search API's small limit. */
+export async function searchIssues(
+  query: string,
+  opts?: RequestOptions,
+  { sort = "created", order = "desc" }: { sort?: "created" | "updated" | "comments"; order?: "asc" | "desc" } = {},
+): Promise<DiscoverIssueResult> {
+  const params = new URLSearchParams({ q: query, sort, order, per_page: "30" });
+  const body = await request<{ total_count: number; items: RawSearchIssue[] }>(`/search/issues?${params}`, opts);
+  return {
+    total: body.total_count,
+    items: body.items.map<DiscoverIssue>((i) => ({
+      id: i.id,
+      number: i.number,
+      title: i.title,
+      html_url: i.html_url,
+      repo: i.repository_url.split("/").slice(-2).join("/"),
+      labels: i.labels.map((l) => (typeof l === "string" ? l : (l.name ?? ""))).filter(Boolean),
+      comments: i.comments,
+      created_at: i.created_at,
+    })),
+  };
+}
+
+interface RawSearchPR extends RawSearchIssue {
+  pull_request?: { merged_at?: string | null };
+  author_association?: string;
+}
+interface RawMetaRepo {
+  full_name: string;
+  html_url: string;
+  description: string | null;
+  owner: { avatar_url: string };
+  language: string | null;
+  topics?: string[];
+  stargazers_count: number;
+}
+
+/** How many of the most-contributed repos get metadata (one search, `repo:` qualifiers OR together). */
+export const CONTRIBUTION_META_REPOS = 20;
+
+/**
+ * Merged pull requests a user opened on repositories they don't own, plus
+ * metadata (stars, language, topics) for the repos they contributed to most.
+ * Uses three search requests.
+ */
+export async function fetchContributions(username: string, opts?: RequestOptions): Promise<ContributionsData> {
+  const login = normalizeUsername(username);
+  if (!login) throw new GitHubApiError("invalid", `"${username}" isn't a valid GitHub username.`);
+  const scope = `is:pr author:${login} -user:${login}`;
+  const search = <T>(q: string, extra: Record<string, string> = {}) =>
+    request<{ total_count: number; items: T[] }>(`/search/issues?${new URLSearchParams({ q, ...extra })}`, opts);
+
+  let merged: { total_count: number; items: RawSearchPR[] };
+  let open: { total_count: number };
+  try {
+    [merged, open] = await Promise.all([
+      search<RawSearchPR>(`${scope} is:merged`, { sort: "created", order: "desc", per_page: "100" }),
+      search<RawSearchPR>(`${scope} is:open`, { per_page: "1" }),
+    ]);
+  } catch (err) {
+    // The search API answers 422 for users that don't exist.
+    if (err instanceof GitHubApiError && err.status === 422) {
+      throw new GitHubApiError("not_found", "That GitHub user doesn't exist.", 422, err.rateLimit);
+    }
+    throw err;
+  }
+
+  const prs = merged.items.map<ContributionPR>((i) => ({
+    id: i.id,
+    number: i.number,
+    title: i.title,
+    html_url: i.html_url,
+    repo: i.repository_url.split("/").slice(-2).join("/"),
+    labels: i.labels.map((l) => (typeof l === "string" ? l : (l.name ?? ""))).filter(Boolean),
+    created_at: i.created_at,
+    merged_at: i.pull_request?.merged_at ?? i.created_at,
+    association: i.author_association ?? "NONE",
+  }));
+
+  const counts = new Map<string, number>();
+  for (const p of prs) counts.set(p.repo, (counts.get(p.repo) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, CONTRIBUTION_META_REPOS).map(([r]) => r);
+
+  const repos: Record<string, ContributionRepoMeta> = {};
+  if (top.length > 0) {
+    const meta = await optional(
+      request<{ items: RawMetaRepo[] }>(
+        `/search/repositories?${new URLSearchParams({ q: top.map((r) => `repo:${r}`).join(" "), per_page: "30" })}`,
+        opts,
+      ),
+    );
+    for (const r of meta?.items ?? []) {
+      repos[r.full_name.toLowerCase()] = {
+        full_name: r.full_name,
+        html_url: r.html_url,
+        description: r.description ?? null,
+        owner_avatar: r.owner.avatar_url,
+        language: r.language ?? null,
+        topics: r.topics ?? [],
+        stargazers_count: r.stargazers_count ?? 0,
+      };
+    }
+  }
+
+  return { login, totalMerged: merged.total_count, openCount: open.total_count, prs, repos, fetchedAt: Date.now() };
+}
+
+/** Recent public activity for a user (1 request, up to 30 events). */
+export async function fetchEvents(rawUsername: string, opts: RequestOptions = {}): Promise<GitHubEvent[]> {
+  const username = normalizeUsername(rawUsername);
+  if (!username) {
+    throw new GitHubApiError("invalid", "Enter a valid GitHub username (letters, numbers and hyphens).");
+  }
+  const events = await request<GitHubEvent[]>(
+    `/users/${encodeURIComponent(username)}/events/public?per_page=30`,
+    opts,
+  );
+  return Array.isArray(events) ? events : [];
+}
+
+/** Current rate-limit status. This endpoint does not count against the limit. */
+export async function fetchRateLimit(opts?: RequestOptions): Promise<RateLimitInfo> {
+  const body = await request<{
+    resources: { core: { limit: number; remaining: number; reset: number } };
+  }>("/rate_limit", opts);
+  const core = body.resources.core;
+  return {
+    limit: core.limit,
+    remaining: core.remaining,
+    resetAt: core.reset * 1000,
+  };
+}
+
+/** Human-friendly message for any error thrown while loading a profile. */
+export function describeError(err: unknown): string {
+  if (err instanceof GitHubApiError) {
+    if (err.kind === "rate_limited" && err.rateLimit) {
+      const mins = Math.max(1, Math.ceil((err.rateLimit.resetAt - Date.now()) / 60000));
+      return `GitHub's API rate limit was reached. It resets in about ${mins} minute${mins === 1 ? "" : "s"}.`;
+    }
+    return err.message;
+  }
+  return err instanceof Error ? err.message : "Something went wrong.";
+}
