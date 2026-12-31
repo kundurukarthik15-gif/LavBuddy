@@ -1,4 +1,4 @@
-import { Award, BookOpenCheck, GitCompareArrows, IdCard, Scale, Sparkles, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { Award, BookOpenCheck, FileText, GitCompareArrows, IdCard, Scale, Sparkles, Target, UserRoundSearch, type LucideIcon } from "lucide-react";
 import type { Route } from "../lib/router";
 
 export interface Tool {
@@ -11,7 +11,7 @@ export interface Tool {
   tone: string;
 }
 
-/** The app's seven tools, shared by the app home and the landing page. */
+/** The app's nine tools, shared by the app home and the landing page. */
 export const TOOLS: Tool[] = [
   {
     id: "analyze",
@@ -68,5 +68,21 @@ export const TOOLS: Tool[] = [
     icon: IdCard,
     to: { name: "devcard", username: null },
     tone: "var(--purple)",
+  },
+  {
+    id: "readme",
+    title: "README Generator",
+    text: "Build clean, deterministic Markdown for your GitHub profile README with toggleable sections and instant download.",
+    icon: FileText,
+    to: { name: "readme", username: null },
+    tone: "var(--blue)",
+  },
+  {
+    id: "matchmaker",
+    title: "Smart Matchmaker",
+    text: "Rank open good-first-issue tasks against your top languages, experience level, freshness and competition.",
+    icon: Target,
+    to: { name: "matchmaker", username: null },
+    tone: "var(--green)",
   },
 ];

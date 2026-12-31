@@ -200,7 +200,7 @@ export default function Landing() {
           <div className="lp-container">
             <header className="lp-section__head">
               <span className="eyebrow">Features</span>
-              <h2>Seven tools, one place</h2>
+              <h2>Nine tools, one place</h2>
               <p>Everything you need to size up a developer or pick your next open-source project.</p>
             </header>
             <div className="lp-bento">

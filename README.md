@@ -4,7 +4,7 @@ Your GitHub buddy — analyze, plan, and ship your next contribution.
 
 Built by **Karthik** · [https://github.com/kundurukarthik15-gif/lavbuddy](https://github.com/kundurukarthik15-gif/lavbuddy)
 
-**[Live demo](https://gitbuddy-project.vercel.app)** *(URL will update after Vercel deploy)* · **[Good first issues](https://github.com/kundurukarthik15-gif/lavbuddy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** · **[Contributing guide](CONTRIBUTING.md)**
+**[Live demo](https://lavbuddy.vercel.app)** · **[Good first issues](https://github.com/kundurukarthik15-gif/lavbuddy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** · **[Contributing guide](CONTRIBUTING.md)**
 
 ---
 

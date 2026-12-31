@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
+import { Check, Download, FileText, Link2 } from "lucide-react";
 import { useGithubProfile } from "../hooks/useGithubProfile";
 import { useExportableAvatarSrc } from "../hooks/useExportableAvatarSrc";
 import {
@@ -12,6 +12,7 @@ import {
 } from "../lib/analytics";
 import { buildDevCardContent, DEVCARD_THEMES, type DevCardTheme } from "../lib/devcard";
 import { formatNumber } from "../lib/format";
+import { absoluteUrl } from "../lib/router";
 import { safeFilenameSegment } from "../utils/exportPdf";
 import ErrorState from "./ErrorState";
 import Skeleton from "./Skeleton";
@@ -63,6 +64,14 @@ export default function DevCard({ username }: { username: string }) {
   const [theme, setTheme] = useState<DevCardTheme>("dark");
   const [busy, setBusy] = useState<"png" | "pdf" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const { data, isPending, error, refetch } = useGithubProfile(username);
   const user = data?.user;
@@ -177,6 +186,17 @@ export default function DevCard({ username }: { username: string }) {
     }
   };
 
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(absoluteUrl({ name: "devcard", username: user.login }));
+      setCopiedLink(true);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setExportError("Could not copy link. Please copy the URL from your browser bar.");
+    }
+  };
+
   return (
     <section className="card-vignette" aria-label="Shareable Dev Card">
       <div
@@ -198,6 +218,15 @@ export default function DevCard({ username }: { username: string }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => void handleCopyLink()}
+            aria-live="polite"
+          >
+            {copiedLink ? <Check size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}
+            {copiedLink ? "Copied!" : "Copy link"}
+          </button>
           <button
             type="button"
             className="btn btn--sm"
