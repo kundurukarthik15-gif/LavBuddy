@@ -2,6 +2,7 @@ import {
   accountAgeYears,
   auditRepos,
   calculateDeveloperScore,
+  computeCommitIntensity,
   computeStreaks,
   computeTotals,
   computeWeeklyProgress,
@@ -344,5 +345,37 @@ describe("computeWeeklyProgress", () => {
       percent: 100,
       onTrack: true,
     });
+  });
+});
+
+describe("computeCommitIntensity", () => {
+  it("returns zeroed weekday buckets and empty months for empty input", () => {
+    const result = computeCommitIntensity([]);
+    expect(result.byWeekday).toHaveLength(7);
+    expect(result.byWeekday.every((d) => d.count === 0)).toBe(true);
+    expect(result.byMonth).toEqual([]);
+  });
+
+  it("aggregates UTC weekdays (Mon-Sun) and chronological months", () => {
+    // 2026-05-04 is Monday, 2026-05-10 is Sunday, 2026-06-01 is Monday
+    const result = computeCommitIntensity([
+      { date: "2026-06-01", count: 5 },
+      { date: "2026-05-04", count: 3 },
+      { date: "2026-05-10", count: 2 },
+      { date: "2026-05-11", count: 4 },
+    ]);
+    expect(result.byWeekday.map((d) => [d.day, d.count])).toEqual([
+      ["Mon", 12],
+      ["Tue", 0],
+      ["Wed", 0],
+      ["Thu", 0],
+      ["Fri", 0],
+      ["Sat", 0],
+      ["Sun", 2],
+    ]);
+    expect(result.byMonth).toEqual([
+      { month: "May '26", count: 9 },
+      { month: "Jun '26", count: 5 },
+    ]);
   });
 });

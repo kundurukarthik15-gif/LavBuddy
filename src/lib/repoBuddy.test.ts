@@ -7,6 +7,7 @@ import {
   filterSimilarRepos,
   issueStats,
   languageShares,
+  prResponseBreakdown,
   pullStats,
   verdictFor,
 } from "./repoBuddy";
@@ -136,6 +137,36 @@ describe("pullStats / issueStats", () => {
     expect(s.beginnerOpen).toHaveLength(2);
     expect(s.helpWanted).toBe(1);
     expect(s.unansweredRate).toBe(1);
+  });
+
+  it("buckets merged PR turnaround times while excluding bots and unmerged PRs", () => {
+    expect(prResponseBreakdown(null)).toEqual({
+      totalMerged: 0,
+      within24h: 0,
+      within7d: 0,
+      over7d: 0,
+      pct24h: 0,
+      pct7d: 0,
+      pctOver7d: 0,
+    });
+    expect(prResponseBreakdown([])).toMatchObject({ totalMerged: 0, pct24h: 0, pct7d: 0, pctOver7d: 0 });
+
+    const b = prResponseBreakdown([
+      { number: 1, created_at: daysAgo(2), closed_at: daysAgo(1.5), merged_at: daysAgo(1.5), author: "fast", association: "CONTRIBUTOR" },
+      { number: 2, created_at: daysAgo(5), closed_at: daysAgo(2), merged_at: daysAgo(2), author: "mid", association: "NONE" },
+      { number: 3, created_at: daysAgo(14), closed_at: daysAgo(2), merged_at: daysAgo(2), author: "slow", association: "NONE" },
+      { number: 4, created_at: daysAgo(3), closed_at: daysAgo(2.5), merged_at: null, author: "closed", association: "NONE" },
+      { number: 5, created_at: daysAgo(1), closed_at: daysAgo(0.9), merged_at: daysAgo(0.9), author: "dependabot[bot]", association: "NONE" },
+    ]);
+    expect(b).toEqual({
+      totalMerged: 3,
+      within24h: 1,
+      within7d: 1,
+      over7d: 1,
+      pct24h: 33,
+      pct7d: 33,
+      pctOver7d: 33,
+    });
   });
 });
 

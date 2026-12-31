@@ -397,3 +397,47 @@ export function computeWeeklyProgress(
     onTrack: thisWeek >= goal,
   };
 }
+
+/* ----------------------------------------------------------------------------
+ * Commit intensity (weekday & monthly breakdown from contribution calendar)
+ * ------------------------------------------------------------------------- */
+
+export interface CommitIntensity {
+  byWeekday: { day: string; count: number }[];
+  byMonth: { month: string; count: number }[];
+}
+
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/**
+ * Aggregates daily contribution entries into UTC weekday totals (Mon–Sun)
+ * and chronological month buckets (YYYY-MM).
+ */
+export function computeCommitIntensity(days: readonly { date: string; count: number }[]): CommitIntensity {
+  const weekdayTotals = [0, 0, 0, 0, 0, 0, 0];
+  const monthTotals = new Map<string, number>();
+
+  for (const day of days) {
+    const count = day.count > 0 ? day.count : 0;
+    const ms = Date.parse(`${day.date}T00:00:00Z`);
+    if (Number.isNaN(ms)) continue;
+    const d = new Date(ms);
+    weekdayTotals[d.getUTCDay()] += count;
+    const monthKey = day.date.slice(0, 7);
+    monthTotals.set(monthKey, (monthTotals.get(monthKey) ?? 0) + count);
+  }
+
+  // Order weekdays Mon → Sun for developer reading convention.
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const byWeekday = order.map((idx) => ({ day: WEEKDAY_LABELS[idx], count: weekdayTotals[idx] }));
+  const byMonth = [...monthTotals.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, count]) => {
+      const monthIdx = Number(key.slice(5, 7)) - 1;
+      const year = key.slice(2, 4);
+      return { month: `${MONTH_LABELS[monthIdx] ?? key} '${year}`, count };
+    });
+
+  return { byWeekday, byMonth };
+}

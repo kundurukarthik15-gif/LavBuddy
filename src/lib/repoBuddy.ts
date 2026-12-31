@@ -88,6 +88,46 @@ export function pullStats(pulls: RepoPull[] | null): PullStats {
   };
 }
 
+export interface PrResponseBreakdown {
+  totalMerged: number;
+  within24h: number;
+  within7d: number;
+  over7d: number;
+  pct24h: number;
+  pct7d: number;
+  pctOver7d: number;
+}
+
+/**
+ * Buckets merged PR turnaround times (bots excluded) into <=24h, 1-7d, and >7d.
+ * Zero extra API calls — reuses closedPulls already loaded by useRepoInsights.
+ */
+export function prResponseBreakdown(pulls: RepoPull[] | null): PrResponseBreakdown {
+  const merged = (pulls ?? []).filter((p) => !isBot(p.author) && p.merged_at);
+  let within24h = 0;
+  let within7d = 0;
+  let over7d = 0;
+
+  for (const p of merged) {
+    const days = daysBetween(p.created_at, new Date(p.merged_at!).getTime());
+    if (days <= 1) within24h++;
+    else if (days <= 7) within7d++;
+    else over7d++;
+  }
+
+  const total = merged.length;
+  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+  return {
+    totalMerged: total,
+    within24h,
+    within7d,
+    over7d,
+    pct24h: pct(within24h),
+    pct7d: pct(within7d),
+    pctOver7d: pct(over7d),
+  };
+}
+
 /* ----------------------------------------------------------------------------
  * Issues
  * ------------------------------------------------------------------------- */

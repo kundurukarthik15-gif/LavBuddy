@@ -6,15 +6,18 @@ import ErrorState from "../ErrorState";
 import Skeleton from "../Skeleton";
 import { chartTooltipStyle } from "../chartStyles";
 import { useRepoInsights, useRepoSearch } from "../../hooks/useRepoInsights";
-import { assessRepo, BEGINNER_LABEL_RE, buildSimilarReposQuery, filterSimilarRepos, languageShares, type Assessment, type Check } from "../../lib/repoBuddy";
+import { assessRepo, BEGINNER_LABEL_RE, buildSimilarReposQuery, filterSimilarRepos, languageShares, prResponseBreakdown, type Assessment, type Check } from "../../lib/repoBuddy";
 import RepoResultCard from "./RepoResultCard";
 import { formatCompact, formatDate, formatNumber, formatSizeKb } from "../../lib/format";
 import { RelativeTime } from "../RelativeTime";
 import { languageColor } from "../../lib/languageColors";
+import { PREP_CHECKLIST_ITEMS, usePrepChecklist, type PrepItemId } from "../../stores/prepChecklist";
 import { useRecents } from "../../stores/recents";
 import { programsForRepo } from "../../lib/programs";
 import { navigate } from "../../lib/router";
-import type { RepoInsights } from "../../lib/types";
+import type { RepoInsights, RepoPull } from "../../lib/types";
+
+const EMPTY_CHECKLIST: PrepItemId[] = [];
 
 const STATUS_ICON: Record<Check["status"], string> = { good: "✓", ok: "~", bad: "✕", unknown: "?" };
 
@@ -116,8 +119,9 @@ function ActivityChart({ a }: { a: Assessment }) {
   );
 }
 
-function PullPanel({ a }: { a: Assessment }) {
+function PullPanel({ a, pulls }: { a: Assessment; pulls: RepoPull[] | null }) {
   const p = a.pulls;
+  const breakdown = useMemo(() => prResponseBreakdown(pulls), [pulls]);
   const items = [
     { label: "Merge rate", value: p.mergeRate === null ? "—" : `${Math.round(p.mergeRate * 100)}%` },
     {
@@ -126,6 +130,11 @@ function PullPanel({ a }: { a: Assessment }) {
     },
     { label: "Merged from outsiders", value: formatNumber(p.outsideMerged) },
     { label: "First-time contributors", value: formatNumber(p.firstTimeMerged) },
+  ];
+  const buckets = [
+    { key: "24h", label: "≤ 24h", count: breakdown.within24h, pct: breakdown.pct24h, color: "var(--green)" },
+    { key: "7d", label: "1–7 days", count: breakdown.within7d, pct: breakdown.pct7d, color: "var(--amber)" },
+    { key: "over7d", label: "> 7 days", count: breakdown.over7d, pct: breakdown.pctOver7d, color: "var(--brand)" },
   ];
   return (
     <div className="card-vignette repo-panel">
@@ -139,7 +148,121 @@ function PullPanel({ a }: { a: Assessment }) {
           </div>
         ))}
       </div>
+      {breakdown.totalMerged > 0 && (
+        <div style={{ marginTop: "1rem", paddingTop: "0.85rem", borderTop: "1px solid var(--border)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.45rem" }}>
+            <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", fontWeight: 500 }}>Response-time breakdown</span>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+              {breakdown.totalMerged} merged
+            </span>
+          </div>
+          <div
+            aria-hidden
+            style={{
+              display: "flex",
+              height: "0.5rem",
+              borderRadius: "999px",
+              overflow: "hidden",
+              background: "var(--surface-3)",
+              gap: "1px",
+            }}
+          >
+            {buckets.map(
+              (b) =>
+                b.pct > 0 && (
+                  <span key={b.key} style={{ width: `${b.pct}%`, background: b.color }} />
+                ),
+            )}
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gap: "0.5rem",
+              marginTop: "0.55rem",
+              fontSize: "0.78rem",
+            }}
+          >
+            {buckets.map((b) => (
+              <div key={b.key} style={{ display: "flex", alignItems: "center", gap: "0.35rem", color: "var(--text-muted)" }}>
+                <span style={{ width: "0.5rem", height: "0.5rem", borderRadius: "999px", background: b.color, flexShrink: 0 }} />
+                <span>
+                  <strong style={{ color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>{b.count}</strong>{" "}
+                  {b.label} ({b.pct}%)
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function PrepChecklistPanel({ fullName }: { fullName: string }) {
+  const checked = usePrepChecklist((s) => s.byRepo[fullName.toLowerCase()] ?? EMPTY_CHECKLIST);
+  const toggleItem = usePrepChecklist((s) => s.toggleItem);
+  const resetRepo = usePrepChecklist((s) => s.resetRepo);
+  const doneCount = checked.length;
+  const totalCount = PREP_CHECKLIST_ITEMS.length;
+
+  return (
+    <section className="card-vignette repo-panel repo-panel--wide" aria-labelledby="prep-checklist-title">
+      <div className="repo-panel__head">
+        <div>
+          <h3 id="prep-checklist-title">PR readiness checklist</h3>
+          <p className="repo-panel__sub">Track your preparation for {fullName} — saved automatically in this browser.</p>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <span
+            className="badge"
+            style={{
+              fontVariantNumeric: "tabular-nums",
+              color: doneCount === totalCount ? "var(--green)" : "var(--text-muted)",
+            }}
+          >
+            {doneCount} / {totalCount} ready
+          </span>
+          {doneCount > 0 && (
+            <button type="button" className="chip" onClick={() => resetRepo(fullName)}>
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+      <ul style={{ listStyle: "none", margin: "0.75rem 0 0", padding: 0, display: "grid", gap: "0.5rem" }}>
+        {PREP_CHECKLIST_ITEMS.map((item) => {
+          const isChecked = checked.includes(item.id);
+          return (
+            <li key={item.id}>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.65rem",
+                  padding: "0.6rem 0.75rem",
+                  borderRadius: "var(--radius)",
+                  border: `1px solid ${isChecked ? "color-mix(in srgb, var(--green) 45%, var(--border))" : "var(--border)"}`,
+                  background: isChecked ? "color-mix(in srgb, var(--green) 8%, var(--surface-2))" : "var(--surface-2)",
+                  cursor: "pointer",
+                  fontSize: "0.9rem",
+                  color: isChecked ? "var(--text-muted)" : "var(--text)",
+                  textDecoration: isChecked ? "line-through" : "none",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleItem(fullName, item.id)}
+                  style={{ accentColor: "var(--brand)", width: "1rem", height: "1rem", cursor: "pointer" }}
+                />
+                <span>{item.label}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -514,10 +637,11 @@ export default function RepoReport({ owner, repo }: { owner: string; repo: strin
       <VerdictCard a={assessment} />
       <div className="repo-grid">
         <ActivityChart a={assessment} />
-        <PullPanel a={assessment} />
+        <PullPanel a={assessment} pulls={data.closedPulls} />
         <IssuesPanel data={data} a={assessment} />
         <LanguagesPanel data={data} />
         <ContributorsPanel data={data} />
+        {!data.repo.archived && <PrepChecklistPanel fullName={data.repo.full_name} />}
         {!data.repo.archived && <NextSteps data={data} a={assessment} />}
         <SimilarReposPanel data={data} a={assessment} />
       </div>
