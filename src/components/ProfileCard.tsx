@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Bookmark, Check, Copy } from "lucide-react";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { useGithubProfile } from "../hooks/useGithubProfile";
@@ -29,6 +29,7 @@ import {
   recentlyActiveRepos,
   scoreBreakdown,
 } from "../lib/analytics";
+import { useBookmarks } from "../stores/bookmarks";
 import { useGoals } from "../stores/goals";
 import { RelativeTime } from "./RelativeTime";
 import { formatDate, formatNumber, formatSizeKb } from "../lib/format";
@@ -52,6 +53,10 @@ export default function ProfileCard({ username, onExportReady }: Props) {
 
   const weeklyCommitGoal = useGoals((s) => s.weeklyCommitGoal);
   const setWeeklyCommitGoal = useGoals((s) => s.setWeeklyCommitGoal);
+  const isSaved = useBookmarks((s) =>
+    user ? s.profiles.some((p) => p.login.toLowerCase() === user.login.toLowerCase()) : false,
+  );
+  const toggleProfile = useBookmarks((s) => s.toggleProfile);
 
   const streaks = useMemo(() => {
     if (contribError || !contribData?.contributions?.length) return null;
@@ -185,6 +190,24 @@ export default function ProfileCard({ username, onExportReady }: Props) {
                 data-pdf-hide
               >
                 {copied ? <Check size={14} strokeWidth={2} aria-hidden /> : <Copy size={14} strokeWidth={2} aria-hidden />}
+              </button>
+              <button
+                type="button"
+                className={`chip${isSaved ? " chip--active" : ""}`}
+                onClick={() =>
+                  toggleProfile({
+                    login: user.login,
+                    name: user.name,
+                    avatarUrl: user.avatar_url,
+                  })
+                }
+                aria-pressed={isSaved}
+                title={isSaved ? "Remove from watchlist" : "Save to watchlist"}
+                data-pdf-hide
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.76rem", padding: "0.2rem 0.55rem" }}
+              >
+                <Bookmark size={12} aria-hidden fill={isSaved ? "currentColor" : "none"} />
+                {isSaved ? "Saved" : "Save"}
               </button>
             </div>
             <p className="profile-bio">{user.bio || "No bio available"}</p>

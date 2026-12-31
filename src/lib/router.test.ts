@@ -30,6 +30,10 @@ describe("router", () => {
     ["/repo-compare/a/b", "", { name: "repoCompare", first: "a/b", second: null }],
     ["/repo-compare/vercel/next.js/remix-run/remix", "", { name: "repoCompare", first: "vercel/next.js", second: "remix-run/remix" }],
     ["/repo-compare/a/b/c/d/e", "", { name: "not_found" }],
+    ["/bookmarks", "", { name: "bookmarks" }],
+    ["/bookmarks/extra", "", { name: "not_found" }],
+    ["/planner", "", { name: "planner" }],
+    ["/planner/extra", "", { name: "not_found" }],
     ["/nope", "", { name: "not_found" }],
     ["/analyze/a/b", "", { name: "not_found" }],
   ])("parses %s%s", (path, search, expected) => {
@@ -52,6 +56,8 @@ describe("router", () => {
       { name: "programs" as const, id: null, org: "apache" },
       { name: "contributions" as const, username: "octocat" },
       { name: "contributions" as const, username: null },
+      { name: "bookmarks" as const },
+      { name: "planner" as const },
     ];
     for (const r of routes) expect(parseRoute(buildPath(r))).toEqual(r);
     expect(buildPath({ name: "compare", first: "a", second: null })).toBe("/compare");

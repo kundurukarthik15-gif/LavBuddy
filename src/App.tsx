@@ -21,6 +21,8 @@ const Contributions   = lazy(() => import("./pages/Contributions"));
 const ReadmeGenerator = lazy(() => import("./pages/ReadmeGenerator"));
 const Matchmaker      = lazy(() => import("./pages/Matchmaker"));
 const RepoCompare     = lazy(() => import("./pages/RepoCompare"));
+const Bookmarks       = lazy(() => import("./pages/Bookmarks"));
+const Planner         = lazy(() => import("./pages/Planner"));
 
 /** Shown while a lazy page chunk is downloading. */
 function PageLoader() {
@@ -63,6 +65,8 @@ export default function App() {
                 {route.name === "readme" && <ReadmeGenerator username={route.username ?? undefined} />}
                 {route.name === "matchmaker" && <Matchmaker username={route.username} />}
                 {route.name === "programs" && <Programs id={route.id} org={route.org} />}
+                {route.name === "bookmarks" && <Bookmarks />}
+                {route.name === "planner" && <Planner />}
                 {route.name === "not_found" && <NotFound />}
               </Suspense>
             </LazyPageErrorBoundary>

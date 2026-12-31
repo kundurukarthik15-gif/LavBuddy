@@ -1,11 +1,17 @@
+import { Check, Plus } from "lucide-react";
 import { navigate } from "../lib/router";
 import type { RankedMatch } from "../lib/matchmaker";
+import { usePlanner } from "../stores/planner";
 import { RelativeTime } from "./RelativeTime";
 
 export default function MatchCard({ match }: { match: RankedMatch }) {
   const { issue, score, reasons } = match;
   const [owner, repo] = issue.repo.split("/");
   const barColor = score >= 70 ? "var(--green)" : "var(--brand)";
+  const addItem = usePlanner((s) => s.addItem);
+  const isPlanned = usePlanner((s) =>
+    s.items.some((item) => item.url && item.url.replace(/\/+$/, "").toLowerCase() === issue.html_url.replace(/\/+$/, "").toLowerCase()),
+  );
 
   return (
     <article
@@ -69,6 +75,24 @@ export default function MatchCard({ match }: { match: RankedMatch }) {
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
           {issue.language && <span className="repo-label">{issue.language}</span>}
+          <button
+            type="button"
+            className={`chip${isPlanned ? " chip--active" : ""}`}
+            disabled={isPlanned}
+            onClick={() =>
+              addItem({
+                title: `#${issue.number} ${issue.title}`,
+                repo: issue.repo,
+                url: issue.html_url,
+                column: "saved",
+              })
+            }
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.78rem" }}
+            title={isPlanned ? "Already in Contribution Planner" : "Add to Contribution Planner"}
+          >
+            {isPlanned ? <Check size={12} aria-hidden /> : <Plus size={12} aria-hidden />}
+            {isPlanned ? "Planned" : "Plan"}
+          </button>
           <a
             className="pdf-export-btn"
             href={issue.html_url}

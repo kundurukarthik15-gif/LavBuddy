@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { Bookmark, Check as CheckIcon, Plus } from "lucide-react";
 import AnimatedValue from "../AnimatedValue";
 import { motion } from "motion/react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -11,6 +12,8 @@ import RepoResultCard from "./RepoResultCard";
 import { formatCompact, formatDate, formatNumber, formatSizeKb } from "../../lib/format";
 import { RelativeTime } from "../RelativeTime";
 import { languageColor } from "../../lib/languageColors";
+import { useBookmarks } from "../../stores/bookmarks";
+import { usePlanner } from "../../stores/planner";
 import { PREP_CHECKLIST_ITEMS, usePrepChecklist, type PrepItemId } from "../../stores/prepChecklist";
 import { useRecents } from "../../stores/recents";
 import { programsForRepo } from "../../lib/programs";
@@ -328,6 +331,11 @@ function issuesUrl(data: RepoInsights, a: Assessment): string {
 
 function IssuesPanel({ data, a }: { data: RepoInsights; a: Assessment }) {
   const list = [...a.issues.beginnerOpen, ...a.issues.beginner.filter((i) => i.assigned)].slice(0, 8);
+  const addItem = usePlanner((s) => s.addItem);
+  const plannedItems = usePlanner((s) => s.items);
+  const isIssuePlanned = (url: string) =>
+    plannedItems.some((item) => item.url && item.url.replace(/\/+$/, "").toLowerCase() === url.replace(/\/+$/, "").toLowerCase());
+
   return (
     <div className="card-vignette repo-panel repo-panel--wide">
       <div className="repo-panel__head">
@@ -348,24 +356,47 @@ function IssuesPanel({ data, a }: { data: RepoInsights; a: Assessment }) {
         </p>
       ) : (
         <ul className="repo-issues">
-          {list.map((i) => (
-            <li key={i.number} className={i.assigned ? "is-assigned" : undefined}>
-              <a href={i.html_url} target="_blank" rel="noreferrer">
-                <span className="repo-issues__num">#{i.number}</span>
-                <span className="repo-issues__title">{i.title}</span>
-              </a>
-              <div className="repo-issues__meta">
-                {i.labels.slice(0, 3).map((l) => (
-                  <span key={l} className={`repo-label${BEGINNER_LABEL_RE.test(l) ? " repo-label--beginner" : ""}`}>
-                    {l}
-                  </span>
-                ))}
-                <span>opened <RelativeTime date={i.created_at} /></span>
-                <span>💬 {i.comments}</span>
-                {i.assigned && <span className="repo-issues__taken">assigned</span>}
-              </div>
-            </li>
-          ))}
+          {list.map((i) => {
+            const planned = isIssuePlanned(i.html_url);
+            return (
+              <li key={i.number} className={i.assigned ? "is-assigned" : undefined}>
+                <a href={i.html_url} target="_blank" rel="noreferrer">
+                  <span className="repo-issues__num">#{i.number}</span>
+                  <span className="repo-issues__title">{i.title}</span>
+                </a>
+                <div className="repo-issues__meta">
+                  {i.labels.slice(0, 3).map((l) => (
+                    <span key={l} className={`repo-label${BEGINNER_LABEL_RE.test(l) ? " repo-label--beginner" : ""}`}>
+                      {l}
+                    </span>
+                  ))}
+                  <span>opened <RelativeTime date={i.created_at} /></span>
+                  <span>💬 {i.comments}</span>
+                  {i.assigned && <span className="repo-issues__taken">assigned</span>}
+                  {!i.assigned && (
+                    <button
+                      type="button"
+                      className={`chip${planned ? " chip--active" : ""}`}
+                      disabled={planned}
+                      onClick={() =>
+                        addItem({
+                          title: `#${i.number} ${i.title}`,
+                          repo: data.repo.full_name,
+                          url: i.html_url,
+                          column: "saved",
+                        })
+                      }
+                      style={{ display: "inline-flex", alignItems: "center", gap: "0.2rem", fontSize: "0.72rem", padding: "0.1rem 0.45rem" }}
+                      title={planned ? "Already in Contribution Planner" : "Add to Contribution Planner"}
+                    >
+                      {planned ? <CheckIcon size={11} aria-hidden /> : <Plus size={11} aria-hidden />}
+                      {planned ? "Planned" : "Plan"}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -497,6 +528,8 @@ function ProgramBadges({ fullName, topics }: { fullName: string; topics: string[
 
 function RepoHeader({ data, a }: { data: RepoInsights; a: Assessment }) {
   const { repo, releases, contributors } = data;
+  const isSaved = useBookmarks((s) => s.repos.some((r) => r.fullName.toLowerCase() === repo.full_name.toLowerCase()));
+  const toggleRepo = useBookmarks((s) => s.toggleRepo);
   const latest = releases?.[0];
   const people = contributors?.filter((c) => !c.bot).length ?? null;
   const lastCommit = data.commits?.find((c) => c.date)?.date ?? repo.pushed_at;
@@ -530,6 +563,23 @@ function RepoHeader({ data, a }: { data: RepoInsights; a: Assessment }) {
           </h2>
           <p className="profile-bio">{repo.description || "No description provided."}</p>
           <div className="profile-badges-row">
+            <button
+              type="button"
+              className={`chip${isSaved ? " chip--active" : ""}`}
+              onClick={() =>
+                toggleRepo({
+                  fullName: repo.full_name,
+                  avatarUrl: repo.owner.avatar_url,
+                  language: repo.language,
+                })
+              }
+              aria-pressed={isSaved}
+              title={isSaved ? "Remove from watchlist" : "Save to watchlist"}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.78rem" }}
+            >
+              <Bookmark size={12} aria-hidden fill={isSaved ? "currentColor" : "none"} />
+              {isSaved ? "Saved" : "Save"}
+            </button>
             {repo.language && (
               <span className="badge">
                 <span className="lang-dot" style={{ backgroundColor: languageColor(repo.language) }} /> {repo.language}

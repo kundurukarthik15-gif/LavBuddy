@@ -5,11 +5,13 @@
  */
 import {
   Award,
+  Bookmark,
   BookOpenCheck,
   FileText,
   GitCompareArrows,
   House,
   IdCard,
+  KanbanSquare,
   Scale,
   Sparkles,
   Target,
@@ -41,6 +43,13 @@ export const NAV: { title: string; items: NavItem[] }[] = [
       { label: "Compare profiles", icon: Scale,           to: { name: "compare",      first: null, second: null },  match: ["compare"] },
       { label: "My contributions", icon: Award,           to: { name: "contributions", username: null },            match: ["contributions"] },
       { label: "README",           icon: FileText,        to: { name: "readme",        username: null },            match: ["readme"] },
+    ],
+  },
+  {
+    title: "Workspace",
+    items: [
+      { label: "Watchlist", icon: Bookmark,     to: { name: "bookmarks" }, match: ["bookmarks"] },
+      { label: "Planner",   icon: KanbanSquare, to: { name: "planner" },   match: ["planner"] },
     ],
   },
   {
