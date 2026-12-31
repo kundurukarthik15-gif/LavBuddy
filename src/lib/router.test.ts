@@ -34,6 +34,8 @@ describe("router", () => {
     ["/bookmarks/extra", "", { name: "not_found" }],
     ["/planner", "", { name: "planner" }],
     ["/planner/extra", "", { name: "not_found" }],
+    ["/cohort", "", { name: "cohort" }],
+    ["/cohort/extra", "", { name: "not_found" }],
     ["/nope", "", { name: "not_found" }],
     ["/analyze/a/b", "", { name: "not_found" }],
   ])("parses %s%s", (path, search, expected) => {
@@ -58,6 +60,7 @@ describe("router", () => {
       { name: "contributions" as const, username: null },
       { name: "bookmarks" as const },
       { name: "planner" as const },
+      { name: "cohort" as const },
     ];
     for (const r of routes) expect(parseRoute(buildPath(r))).toEqual(r);
     expect(buildPath({ name: "compare", first: "a", second: null })).toBe("/compare");

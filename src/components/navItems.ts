@@ -16,6 +16,7 @@ import {
   Sparkles,
   Target,
   UserRoundSearch,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import type { Route } from "../lib/router";
@@ -50,6 +51,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
     items: [
       { label: "Watchlist", icon: Bookmark,     to: { name: "bookmarks" }, match: ["bookmarks"] },
       { label: "Planner",   icon: KanbanSquare, to: { name: "planner" },   match: ["planner"] },
+      { label: "Cohort",    icon: Users,        to: { name: "cohort" },    match: ["cohort"] },
     ],
   },
   {

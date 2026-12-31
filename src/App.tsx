@@ -23,6 +23,7 @@ const Matchmaker      = lazy(() => import("./pages/Matchmaker"));
 const RepoCompare     = lazy(() => import("./pages/RepoCompare"));
 const Bookmarks       = lazy(() => import("./pages/Bookmarks"));
 const Planner         = lazy(() => import("./pages/Planner"));
+const Cohort          = lazy(() => import("./pages/Cohort"));
 
 /** Shown while a lazy page chunk is downloading. */
 function PageLoader() {
@@ -67,6 +68,7 @@ export default function App() {
                 {route.name === "programs" && <Programs id={route.id} org={route.org} />}
                 {route.name === "bookmarks" && <Bookmarks />}
                 {route.name === "planner" && <Planner />}
+                {route.name === "cohort" && <Cohort />}
                 {route.name === "not_found" && <NotFound />}
               </Suspense>
             </LazyPageErrorBoundary>

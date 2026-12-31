@@ -1,4 +1,5 @@
-import { UserRoundSearch } from "lucide-react";
+import { FileDown, UserRoundSearch } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import EmptyState from "../components/EmptyState";
 import { useEffect, useRef, useState } from "react";
 import SearchBar from "../components/SearchBar";
@@ -9,6 +10,8 @@ import ExportDataButton from "../components/ExportDataButton";
 import { RecentProfiles } from "../components/RecentSearches";
 import { useGithubProfile } from "../hooks/useGithubProfile";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { computeStreaks } from "../lib/analytics";
+import { buildCvData, downloadDeveloperCvPdf } from "../lib/cv";
 import { absoluteUrl, navigate } from "../lib/router";
 import { useRecents } from "../stores/recents";
 import { safeFilenameSegment } from "../utils/exportPdf";
@@ -16,15 +19,36 @@ import { safeFilenameSegment } from "../utils/exportPdf";
 export default function Dashboard({ username }: { username: string | null }) {
   const pdfRef = useRef<HTMLDivElement>(null);
   const [exportReady, setExportReady] = useState(false);
+  const [exportingCv, setExportingCv] = useState(false);
   const { data } = useGithubProfile(username);
   const addProfile = useRecents((s) => s.addProfile);
 
   const user = data?.user;
+  const { data: contribData, isError: contribError } = useQuery<{ contributions: { date: string; count: number }[] }>({
+    queryKey: ["contributions", user?.login.toLowerCase() ?? ""],
+    enabled: false,
+  });
+
   useDocumentTitle(user ? `${user.name || user.login} (@${user.login})` : username ? `@${username}` : "Analyze");
 
   useEffect(() => {
     if (user) addProfile({ login: user.login, avatarUrl: user.avatar_url, name: user.name });
   }, [user, addProfile]);
+
+  const handleExportCv = async () => {
+    if (!data || exportingCv) return;
+    setExportingCv(true);
+    try {
+      const streaks =
+        !contribError && contribData?.contributions?.length
+          ? computeStreaks(contribData.contributions)
+          : null;
+      const cv = buildCvData(data, { streaks });
+      await downloadDeveloperCvPdf(cv);
+    } finally {
+      setExportingCv(false);
+    }
+  };
 
   return (
     <div className="dashboard">
@@ -51,6 +75,19 @@ export default function Dashboard({ username }: { username: string | null }) {
             <button type="button" className="pdf-export-btn" onClick={() => navigate({ name: "devcard", username })}>
               Card Buddy →
             </button>
+            {data && (
+              <button
+                type="button"
+                className="pdf-export-btn"
+                disabled={exportingCv}
+                onClick={() => void handleExportCv()}
+                title="Download a clean one-page A4 developer CV PDF"
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+              >
+                <FileDown size={14} aria-hidden />
+                {exportingCv ? "Generating CV…" : "Export CV (A4)"}
+              </button>
+            )}
             <ExportPdfButton
               targetRef={pdfRef}
               filename={`${safeFilenameSegment(username)}-github-profile-analysis.pdf`}

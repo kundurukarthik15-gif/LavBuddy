@@ -20,6 +20,7 @@ export type Route =
   | { name: "matchmaker"; username: string | null }
   | { name: "bookmarks" }
   | { name: "planner" }
+  | { name: "cohort" }
   | { name: "not_found" };
 
 /** Parses a pathname (plus legacy query params) into a route. */
@@ -53,6 +54,7 @@ export function parseRoute(pathname: string, search = ""): Route {
   if (head === "signin" && !a) return { name: "signin" };
   if (head === "bookmarks" && !a) return { name: "bookmarks" };
   if (head === "planner" && !a) return { name: "planner" };
+  if (head === "cohort" && !a) return { name: "cohort" };
   if (head === "analyze" && !b) return { name: "analyze", username: normalizeUsername(a) };
   if (head === "devcard" && !b) return { name: "devcard", username: normalizeUsername(a) };
   if (head === "contributions" && !b) return { name: "contributions", username: normalizeUsername(a) };
@@ -104,6 +106,8 @@ export function buildPath(route: Route): string {
       return "/bookmarks";
     case "planner":
       return "/planner";
+    case "cohort":
+      return "/cohort";
     case "programs":
       if (route.org) return `/programs/org/${encodeURIComponent(route.org)}`;
       return route.id ? `/programs/${encodeURIComponent(route.id)}` : "/programs";
