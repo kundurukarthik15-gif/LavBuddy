@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, Download, FileText, Link2 } from "lucide-react";
+import { Check, Copy, Download, FileText, Link2, RotateCcw, Sparkles } from "lucide-react";
 import { useGithubProfile } from "../hooks/useGithubProfile";
 import { useExportableAvatarSrc } from "../hooks/useExportableAvatarSrc";
 import {
@@ -70,8 +70,9 @@ export default function DevCard({ username }: { username: string }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<DevCardTheme>("dark");
   const [layout, setLayout] = useState<DevCardLayout>("card");
-  const [busy, setBusy] = useState<"png" | "pdf" | "copy-img" | null>(null);
+  const [busy, setBusy] = useState<"png" | "pdf" | "copy-img" | "ai" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [aiOverride, setAiOverride] = useState<{ login: string; bio: string; vibe: string; funFact: string } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedImage, setCopiedImage] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -138,6 +139,11 @@ export default function DevCard({ username }: { username: string }) {
   }
 
   if (!user || !content) return null;
+
+  const activeAi = aiOverride && aiOverride.login.toLowerCase() === user.login.toLowerCase() ? aiOverride : null;
+  const displayedBio = activeAi?.bio ?? content.bio;
+  const displayedVibe = activeAi?.vibe ?? content.vibe;
+  const displayedFunFact = activeAi?.funFact ?? content.funFact;
 
   const palette = DEVCARD_THEMES[theme];
   const cardVars = {
@@ -220,6 +226,44 @@ export default function DevCard({ username }: { username: string }) {
     }
   };
 
+  const handleAiEnhance = async () => {
+    setBusy("ai");
+    setExportError(null);
+    try {
+      const res = await fetch("/api/devcard-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: content.name,
+          login: user.login,
+          bio: content.bio,
+          persona: getPersona(repos),
+          tier: getTier(calculateDeveloperScore(user, repos)).name,
+          skills: content.topSkills,
+          repos: content.stats.repos,
+          followers: content.stats.followers,
+          topRepos: content.topRepos,
+          streak: streaks?.currentStreak ?? 0,
+        }),
+      });
+      const payload = (await res.json()) as { bio?: string; vibe?: string; funFact?: string; message?: string };
+      if (!res.ok || !payload.bio || !payload.vibe || !payload.funFact) {
+        setExportError(payload.message || "Could not enhance card with Gemini AI.");
+        return;
+      }
+      setAiOverride({
+        login: user.login,
+        bio: payload.bio,
+        vibe: payload.vibe,
+        funFact: payload.funFact,
+      });
+    } catch {
+      setExportError("Could not reach /api/devcard-ai. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(absoluteUrl({ name: "devcard", username: user.login }));
@@ -265,6 +309,28 @@ export default function DevCard({ username }: { username: string }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={busy !== null}
+            onClick={() => void handleAiEnhance()}
+            title="Rewrite bio, vibe, and fun fact using Gemini AI"
+          >
+            <Sparkles size={14} aria-hidden />
+            {busy === "ai" ? "Enhancing…" : activeAi ? "Re-run AI" : "AI Enhance"}
+          </button>
+          {activeAi && (
+            <button
+              type="button"
+              className="btn btn--sm"
+              disabled={busy !== null}
+              onClick={() => setAiOverride(null)}
+              title="Reset to default copy"
+            >
+              <RotateCcw size={14} aria-hidden />
+              Reset
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--sm"
@@ -407,12 +473,12 @@ export default function DevCard({ username }: { username: string }) {
               </div>
             </div>
 
-            <p style={{ position: "relative", fontSize: isBanner ? "0.84rem" : "0.9rem", lineHeight: 1.45, color: "var(--dc-text)", marginBottom: isBanner ? "8px" : "10px", opacity: content.bio ? 0.9 : 0.65 }}>
-              {content.bio || "Open-source developer on GitHub."}
+            <p style={{ position: "relative", fontSize: isBanner ? "0.84rem" : "0.9rem", lineHeight: 1.45, color: "var(--dc-text)", marginBottom: isBanner ? "8px" : "10px", opacity: displayedBio ? 0.9 : 0.65 }}>
+              {displayedBio || "Open-source developer on GitHub."}
             </p>
 
             <p style={{ position: "relative", fontSize: isBanner ? "0.8rem" : "0.86rem", fontStyle: "italic", lineHeight: 1.45, color: "var(--dc-accent)", marginBottom: isBanner ? "10px" : "16px" }}>
-              &ldquo;{content.vibe}&rdquo;
+              &ldquo;{displayedVibe}&rdquo;
             </p>
 
             <div style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: isBanner ? "0" : "16px" }}>
@@ -520,7 +586,7 @@ export default function DevCard({ username }: { username: string }) {
                 lineHeight: 1.4,
               }}
             >
-              <strong style={{ color: "var(--dc-text)" }}>Fun fact:</strong> {content.funFact}
+              <strong style={{ color: "var(--dc-text)" }}>Fun fact:</strong> {displayedFunFact}
             </div>
           </div>
         </div>

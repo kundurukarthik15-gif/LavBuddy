@@ -8,11 +8,15 @@ const SERVER_ENV = [
   "GITHUB_CLIENT_SECRET",
   "BETTER_AUTH_SECRET",
   "BETTER_AUTH_URL",
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "GEMINI_MODEL",
 ];
 
 /** Vercel functions served by the dev and preview servers, by URL prefix. */
 const API_ROUTES: [prefix: string, module: string][] = [
   ["/api/auth", "/api/auth.ts"],
+  ["/api/devcard-ai", "/api/devcard-ai.ts"],
 ];
 
 /**
