@@ -22,6 +22,6 @@ We want participation in this project to be a harassment-free experience for eve
 
 ## Enforcement
 
-Report problems privately to the maintainer, [@Sandipxg](https://github.com/Sandipxg), on GitHub. All reports are reviewed promptly and confidentially. Maintainers may remove comments, commits or issues that break this code, and may block repeat offenders.
+Report problems privately to the maintainer, [@kundurukarthik15-gif](https://github.com/kundurukarthik15-gif), on GitHub. All reports are reviewed promptly and confidentially. Maintainers may remove comments, commits or issues that break this code, and may block repeat offenders.
 
 The full text of the Contributor Covenant 2.1 applies; see the link above.

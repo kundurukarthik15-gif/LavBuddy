@@ -1,4 +1,4 @@
-import { Award, BookOpenCheck, FileText, GitCompareArrows, IdCard, Scale, Sparkles, Target, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { Award, Bookmark, BookOpenCheck, FileText, GitCompareArrows, IdCard, KanbanSquare, Scale, Sparkles, Target, UserRoundSearch, Users, type LucideIcon } from "lucide-react";
 import type { Route } from "../lib/router";
 
 export interface Tool {
@@ -11,7 +11,7 @@ export interface Tool {
   tone: string;
 }
 
-/** The app's nine tools, shared by the app home and the landing page. */
+/** The app's twelve tools, shared by the app home and the landing page. */
 export const TOOLS: Tool[] = [
   {
     id: "analyze",
@@ -84,5 +84,29 @@ export const TOOLS: Tool[] = [
     icon: Target,
     to: { name: "matchmaker", username: null },
     tone: "var(--green)",
+  },
+  {
+    id: "bookmarks",
+    title: "Watchlist",
+    text: "Bookmark favorite developers and repositories with private notes for quick access later.",
+    icon: Bookmark,
+    to: { name: "bookmarks" },
+    tone: "var(--brand)",
+  },
+  {
+    id: "planner",
+    title: "Contribution Planner",
+    text: "Track saved open-source issues across Saved, Reading, In Progress, PR Opened and Merged columns.",
+    icon: KanbanSquare,
+    to: { name: "planner" },
+    tone: "var(--purple)",
+  },
+  {
+    id: "cohort",
+    title: "Team Cohort",
+    text: "Compare up to 12 developers side by side with shared language charts, CSV export and saved presets.",
+    icon: Users,
+    to: { name: "cohort" },
+    tone: "var(--teal)",
   },
 ];

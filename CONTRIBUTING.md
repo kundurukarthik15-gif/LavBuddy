@@ -1,19 +1,19 @@
-# Contributing to GitBuddy
+# Contributing to LavBuddy
 
 Thanks for helping out! This project welcomes first-time contributors, so you don't need to be an expert. This guide covers picking an issue, running the app and opening a pull request.
 
 ## 1. Pick an issue
 
 1. Browse the open issues. Good places to start:
-   - [`good first issue`](https://github.com/Sandipxg/GitBuddy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): small, well-scoped, with the files to look at
+   - [`good first issue`](https://github.com/kundurukarthik15-gif/lavbuddy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): small, well-scoped, with the files to look at
    - [`difficulty: medium`](https://github.com/Sandipxg/GitBuddy/issues?q=is%3Aissue+is%3Aopen+label%3A%22difficulty%3A+medium%22) once you've done one
    - [`help wanted`](https://github.com/Sandipxg/GitBuddy/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) for bigger challenges
-2. **Comment `/assign` on the issue** (or just ask to work on it). [GitBuddy Bot](docs/Bot.md) assigns you automatically if it's free. This avoids two people doing the same work.
+2. **Comment `/assign` on the issue** (or just ask to work on it). [LavBuddy Bot](docs/Bot.md) assigns you automatically if it's free. This avoids two people doing the same work.
 3. Once assigned, you have **7 days** to open a pull request (a draft is fine). If you need more time, say so in the issue. Issues with no activity after 7 days may be reassigned.
 4. Work on **one issue at a time**.
 5. Have an idea that isn't an issue yet? Open a feature request first, so we can agree on it before you write code.
 
-**Social Winter of Code (SWoC) Season 7:** GitBuddy is a selected project. Issues labelled [`SWoC27`](https://github.com/Sandipxg/GitBuddy/issues?q=is%3Aissue+is%3Aopen+label%3ASWoC27) count when merged between 1 January and 30 March 2027, scored `Easy` +20, `Medium` +30, `Hard` +40. Read the [SWoC guide](docs/SWOC.md) before you start.
+**Social Winter of Code (SWoC) Season 7:** LavBuddy is a selected project. Issues labelled [`SWoC27`](https://github.com/kundurukarthik15-gif/lavbuddy/issues?q=is%3Aissue+is%3Aopen+label%3ASWoC27) count when merged between 1 January and 30 March 2027, scored `Easy` +20, `Medium` +30, `Hard` +40. Read the [SWoC guide](docs/SWOC.md) before you start.
 
 Issues labelled `hacktoberfest` count for [Hacktoberfest](https://hacktoberfest.com) in October, and `gssoc` issues are open to [GirlScript Summer of Code](https://gssoc.girlscript.tech) participants.
 
@@ -23,8 +23,8 @@ Requires **Node 22** (see `.nvmrc`).
 
 ```bash
 # 1. Fork the repo on GitHub, then:
-git clone https://github.com/YOUR_USERNAME/GitBuddy.git
-cd GitBuddy
+git clone https://github.com/YOUR_USERNAME/lavbuddy.git
+cd lavbuddy
 npm install
 npm run dev
 ```
@@ -76,7 +76,7 @@ Then:
 
 ## 6. Review
 
-- [GitBuddy Bot](docs/Bot.md) reviews every pull request within minutes and leaves suggestions inline. You can apply a suggestion with one click.
+- [LavBuddy Bot](docs/Bot.md) reviews every pull request within minutes and leaves suggestions inline. You can apply a suggestion with one click.
 - A maintainer aims to review within **48 hours**. Small, approved PRs with passing checks are merged automatically.
 - You may be asked for changes; that's normal and part of the process. Push more commits to the same branch.
 - Pull requests from forks show a failing Vercel check ("Authorization required to deploy") until a maintainer approves the preview. You don't need to fix that.
