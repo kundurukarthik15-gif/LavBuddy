@@ -11,7 +11,7 @@ import Skeleton from "../components/Skeleton";
 import { chartTooltipStyle } from "../components/chartStyles";
 import { useContributions } from "../hooks/useRepoInsights";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { contributionsMarkdown, creditGroups, prCredits, summarize, type CreditGroup } from "../lib/contributions";
+import { buildResumeBullets, contributionsMarkdown, creditGroups, prCredits, summarize, type CreditGroup } from "../lib/contributions";
 import { formatDate, formatNumber } from "../lib/format";
 import { absoluteUrl, navigate } from "../lib/router";
 import type { ContributionsData } from "../lib/types";
@@ -78,9 +78,31 @@ function CreditCards({ groups, active, onSelect }: { groups: CreditGroup[]; acti
   );
 }
 
+function CopyBulletsButton({ bullets }: { bullets: string[] }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  return (
+    <button
+      type="button"
+      className="btn btn--sm"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(bullets.map((b) => `- ${b}`).join("\n"));
+          setState("copied");
+        } catch {
+          setState("failed");
+        }
+        window.setTimeout(() => setState("idle"), 2000);
+      }}
+    >
+      {state === "copied" ? "✓ Copied bullets" : state === "failed" ? "Copy failed" : "Copy resume bullets"}
+    </button>
+  );
+}
+
 function Report({ data }: { data: ContributionsData }) {
   const summary = useMemo(() => summarize(data), [data]);
   const groups = useMemo(() => creditGroups(data), [data]);
+  const resumeBullets = useMemo(() => buildResumeBullets(data), [data]);
   const [credit, setCredit] = useState<string | null>(null);
   const [repo, setRepo] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -158,6 +180,25 @@ function Report({ data }: { data: ContributionsData }) {
         <p className="repo-panel__sub">Pick a program to filter the list. Official program dashboards have the final word on what counts.</p>
         <CreditCards groups={groups} active={credit} onSelect={setCredit} />
       </section>
+
+      {resumeBullets.length > 0 && (
+        <section className="card-vignette repo-panel" aria-labelledby="resume-bullets-title">
+          <div className="repo-panel__head" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+            <div>
+              <h3 id="resume-bullets-title">Resume &amp; LinkedIn bullets</h3>
+              <p className="repo-panel__sub">Deterministic impact statements built from your merged PRs.</p>
+            </div>
+            <CopyBulletsButton bullets={resumeBullets} />
+          </div>
+          <ul style={{ margin: "0.75rem 0 0", paddingLeft: "1.25rem", display: "grid", gap: "0.45rem", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+            {resumeBullets.map((bullet, idx) => (
+              <li key={idx} style={{ color: "var(--text)" }}>
+                {bullet}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="contrib-grid">
         <section className="card-vignette repo-panel" aria-labelledby="monthly-title">

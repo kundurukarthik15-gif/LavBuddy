@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Download, FileText } from "lucide-react";
 import EmptyState from "../components/EmptyState";
@@ -13,6 +13,8 @@ import {
   buildReadme,
   DEFAULT_README_SECTIONS,
   deriveReadmeAnalytics,
+  README_PRESETS,
+  type ReadmePreset,
   type ReadmeSections,
 } from "../lib/readme";
 import { buildPath, navigate } from "../lib/router";
@@ -24,7 +26,90 @@ const SECTION_LABELS: { key: keyof ReadmeSections; label: string }[] = [
   { key: "stats", label: "Stats" },
   { key: "featured", label: "Featured" },
   { key: "streak", label: "Streak" },
+  { key: "links", label: "Links" },
 ];
+
+const INLINE_TOKEN_RE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  return text.split(INLINE_TOKEN_RE).map((part, idx) => {
+    const bold = /^\*\*([^*]+)\*\*$/.exec(part);
+    if (bold) return <strong key={idx}>{bold[1]}</strong>;
+    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    if (link) {
+      const safeHref = /^https?:\/\//i.test(link[2]) ? link[2] : undefined;
+      return safeHref ? (
+        <a key={idx} href={safeHref} target="_blank" rel="noreferrer">
+          {link[1]}
+        </a>
+      ) : (
+        <span key={idx}>{link[1]}</span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function StyledMarkdownPreview({ markdown }: { markdown: string }) {
+  const blocks = markdown.split(/\n\n+/).filter(Boolean);
+  return (
+    <div
+      style={{
+        display: "grid",
+        gap: "0.9rem",
+        padding: "1.25rem 1.4rem",
+        maxHeight: "30rem",
+        overflow: "auto",
+        borderRadius: "var(--radius)",
+        border: "1px solid var(--border)",
+        background: "var(--surface-2)",
+        color: "var(--text)",
+        lineHeight: 1.6,
+      }}
+    >
+      {blocks.map((block, i) => {
+        const lines = block.split("\n");
+        if (lines.length === 1 && block.startsWith("# ")) {
+          return (
+            <h2 key={i} style={{ margin: 0, fontSize: "1.4rem", fontWeight: 800 }}>
+              {renderInlineMarkdown(block.slice(2))}
+            </h2>
+          );
+        }
+        if (lines.length === 1 && block.startsWith("## ")) {
+          return (
+            <h3
+              key={i}
+              style={{
+                margin: "0.25rem 0 0",
+                paddingBottom: "0.3rem",
+                borderBottom: "1px solid var(--border)",
+                fontSize: "1.05rem",
+                fontWeight: 700,
+              }}
+            >
+              {renderInlineMarkdown(block.slice(3))}
+            </h3>
+          );
+        }
+        if (lines.every((l) => l.startsWith("- "))) {
+          return (
+            <ul key={i} style={{ margin: 0, paddingLeft: "1.25rem", display: "grid", gap: "0.25rem", fontSize: "0.92rem" }}>
+              {lines.map((line, j) => (
+                <li key={j}>{renderInlineMarkdown(line.slice(2))}</li>
+              ))}
+            </ul>
+          );
+        }
+        return (
+          <p key={i} style={{ margin: 0, fontSize: "0.92rem", color: "var(--text-muted)" }}>
+            {renderInlineMarkdown(block)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function ReadmeGenerator({ username }: { username?: string }) {
   const session = authClient.useSession();
@@ -32,6 +117,7 @@ export default function ReadmeGenerator({ username }: { username?: string }) {
   const activeUsername = username ?? signedInLogin;
 
   const [sections, setSections] = useState<ReadmeSections>(DEFAULT_README_SECTIONS);
+  const [previewMode, setPreviewMode] = useState<"styled" | "raw">("styled");
   const [copied, setCopied] = useState(false);
 
   const { data, isPending, error, refetch } = useGithubProfile(activeUsername);
@@ -151,7 +237,21 @@ export default function ReadmeGenerator({ username }: { username?: string }) {
       ) : (
         <div className="content" style={{ display: "grid", gap: "1.25rem" }}>
           <section className="card-vignette" aria-label="README sections">
-            <h3 style={{ marginBottom: "0.75rem" }}>Sections</h3>
+            <div className="panel-title-row" style={{ flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+              <h3 style={{ margin: 0 }}>Sections</h3>
+              <div role="group" aria-label="README style presets" style={{ display: "inline-flex", flexWrap: "wrap", gap: "0.35rem" }}>
+                {(Object.keys(README_PRESETS) as ReadmePreset[]).map((presetKey) => (
+                  <button
+                    key={presetKey}
+                    type="button"
+                    className="chip"
+                    onClick={() => setSections({ ...README_PRESETS[presetKey].sections })}
+                  >
+                    {README_PRESETS[presetKey].label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem 1.25rem" }}>
               {SECTION_LABELS.map(({ key, label }) => (
                 <label
@@ -194,31 +294,54 @@ export default function ReadmeGenerator({ username }: { username?: string }) {
           </section>
 
           <section className="card-vignette" aria-label="Markdown preview">
-            <h3 style={{ marginBottom: "0.75rem" }}>Preview</h3>
-            {!hasOutput && (
-              <p style={{ marginBottom: "0.75rem", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+            <div className="panel-title-row" style={{ flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+              <h3 style={{ margin: 0 }}>Preview</h3>
+              <div role="group" aria-label="Preview format" style={{ display: "inline-flex", gap: "0.35rem" }}>
+                <button
+                  type="button"
+                  className={`chip${previewMode === "styled" ? " chip--active" : ""}`}
+                  aria-pressed={previewMode === "styled"}
+                  onClick={() => setPreviewMode("styled")}
+                >
+                  Styled
+                </button>
+                <button
+                  type="button"
+                  className={`chip${previewMode === "raw" ? " chip--active" : ""}`}
+                  aria-pressed={previewMode === "raw"}
+                  onClick={() => setPreviewMode("raw")}
+                >
+                  Raw Markdown
+                </button>
+              </div>
+            </div>
+            {!hasOutput ? (
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>
                 Select at least one section.
               </p>
+            ) : previewMode === "styled" ? (
+              <StyledMarkdownPreview markdown={markdown} />
+            ) : (
+              <pre
+                style={{
+                  margin: 0,
+                  padding: "1rem 1.25rem",
+                  maxHeight: "30rem",
+                  overflow: "auto",
+                  borderRadius: "var(--radius)",
+                  border: "1px solid var(--border)",
+                  background: "var(--surface-2)",
+                  color: "var(--text)",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "0.85rem",
+                  lineHeight: 1.6,
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                }}
+              >
+                <code>{markdown}</code>
+              </pre>
             )}
-            <pre
-              style={{
-                margin: 0,
-                padding: "1rem 1.25rem",
-                maxHeight: "30rem",
-                overflow: "auto",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--border)",
-                background: "var(--surface-2)",
-                color: "var(--text)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "0.85rem",
-                lineHeight: 1.6,
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-word",
-              }}
-            >
-              <code>{markdown}</code>
-            </pre>
           </section>
         </div>
       )}

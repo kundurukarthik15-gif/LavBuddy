@@ -1,4 +1,4 @@
-import { contributionsMarkdown, creditGroups, prCredits, summarize } from "./contributions";
+import { buildResumeBullets, contributionsMarkdown, creditGroups, prCredits, summarize } from "./contributions";
 import type { ContributionPR, ContributionsData } from "./types";
 
 let id = 0;
@@ -81,5 +81,15 @@ describe("summaries", () => {
     expect(md).toContain("Programs: CNCF (2 PRs)");
     expect(md).not.toMatch(/Fix \[thing/);
     expect(md).toContain("_3 most recent of 120 merged pull requests._");
+  });
+
+  it("generates copyable resume impact bullets", () => {
+    const bullets = buildResumeBullets(data);
+    expect(bullets.length).toBeGreaterThanOrEqual(3);
+    expect(bullets[0]).toContain("Authored 120 merged pull requests across 2 open-source repositories");
+    expect(bullets[0]).toContain("HTML");
+    expect(bullets[1]).toContain("Shipped 2 merged PRs to kubernetes/website (HTML), 5,000★");
+    expect(bullets.some((b) => b.includes("CNCF (2 PRs)"))).toBe(true);
+    expect(buildResumeBullets({ ...data, prs: [], totalMerged: 0 })).toEqual([]);
   });
 });

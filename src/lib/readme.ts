@@ -20,7 +20,25 @@ export interface ReadmeSections {
   stats: boolean;
   featured: boolean;
   streak: boolean;
+  links: boolean;
 }
+
+export type ReadmePreset = "minimal" | "detailed" | "recruiter";
+
+export const README_PRESETS: Record<ReadmePreset, { label: string; sections: ReadmeSections }> = {
+  minimal: {
+    label: "Minimal",
+    sections: { header: true, about: false, languages: true, stats: true, featured: false, streak: false, links: false },
+  },
+  detailed: {
+    label: "Detailed",
+    sections: { header: true, about: true, languages: true, stats: true, featured: true, streak: true, links: true },
+  },
+  recruiter: {
+    label: "Recruiter",
+    sections: { header: true, about: true, languages: true, stats: true, featured: true, streak: false, links: true },
+  },
+};
 
 export interface ReadmeOptions {
   sections: ReadmeSections;
@@ -43,6 +61,7 @@ export const DEFAULT_README_SECTIONS: ReadmeSections = {
   stats: true,
   featured: false,
   streak: true,
+  links: true,
 };
 
 /** Derives the analytics object expected by buildReadme from a loaded profile. */
@@ -128,6 +147,28 @@ export function buildReadme(
     blocks.push(
       `## Contribution Streak\n\nCurrent streak: ${currentStreak} days · Longest: ${longestStreak} days · Consistency: ${consistencyPercent}%`,
     );
+  }
+
+  if (sections.links) {
+    const items: string[] = [`- GitHub: [${user.html_url.replace(/^https?:\/\//, "")}](${user.html_url})`];
+    const blog = user.blog?.trim();
+    if (blog) {
+      const href = /^https?:\/\//i.test(blog) ? blog : `https://${blog}`;
+      items.push(`- Website: [${blog.replace(/^https?:\/\//i, "")}](${href})`);
+    }
+    const twitter = user.twitter_username?.trim();
+    if (twitter) {
+      items.push(`- X / Twitter: [@${twitter}](https://x.com/${encodeURIComponent(twitter)})`);
+    }
+    const company = user.company?.trim();
+    if (company) {
+      items.push(`- Organization: ${company}`);
+    }
+    const location = user.location?.trim();
+    if (location) {
+      items.push(`- Location: ${location}`);
+    }
+    blocks.push(`## Connect\n\n${items.join("\n")}`);
   }
 
   return blocks.join("\n\n");

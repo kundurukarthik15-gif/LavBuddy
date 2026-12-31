@@ -144,3 +144,43 @@ export function contributionsMarkdown(data: ContributionsData): string {
   if (data.totalMerged > data.prs.length) lines.push("", `_${data.prs.length} most recent of ${data.totalMerged} merged pull requests._`);
   return lines.join("\n");
 }
+
+/**
+ * Generates deterministic, copy-ready resume / LinkedIn impact bullets from merged PRs.
+ * Zero AI key required; returns [] when there are no merged PRs.
+ */
+export function buildResumeBullets(data: ContributionsData): string[] {
+  if (data.prs.length === 0) return [];
+  const summary = summarize(data);
+  const groups = creditGroups(data);
+  const bullets: string[] = [];
+
+  const langPart =
+    summary.languages.length > 0
+      ? ` primarily using ${summary.languages
+          .slice(0, 3)
+          .map((l) => l.name)
+          .join(", ")}`
+      : "";
+  bullets.push(
+    `Authored ${data.totalMerged} merged pull request${data.totalMerged === 1 ? "" : "s"} across ${summary.repos.length} open-source ${summary.repos.length === 1 ? "repository" : "repositories"} (${summary.orgs} organization${summary.orgs === 1 ? "" : "s"})${langPart}.`,
+  );
+
+  for (const r of summary.repos.slice(0, 3)) {
+    const lang = r.meta?.language ? ` (${r.meta.language})` : "";
+    const stars = r.meta && r.meta.stargazers_count > 0 ? `, ${r.meta.stargazers_count.toLocaleString("en")}★` : "";
+    const sample = data.prs.find((p) => p.repo === r.repo);
+    const titleSnippet = sample ? ` including "${sample.title.trim()}"` : "";
+    bullets.push(
+      `Shipped ${r.count} merged PR${r.count === 1 ? "" : "s"} to ${r.repo}${lang}${stars}${titleSnippet}.`,
+    );
+  }
+
+  if (groups.length > 0) {
+    bullets.push(
+      `Contributed to recognized open-source programs: ${groups.map((g) => `${g.label} (${g.count} PR${g.count === 1 ? "" : "s"})`).join(", ")}.`,
+    );
+  }
+
+  return bullets;
+}

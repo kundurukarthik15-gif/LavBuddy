@@ -1,4 +1,4 @@
-import { buildReadme, type ReadmeAnalytics, type ReadmeSections } from "./readme";
+import { buildReadme, README_PRESETS, type ReadmeAnalytics, type ReadmeSections } from "./readme";
 import { buildPath, parseRoute } from "./router";
 import { repo, user } from "../test/fixtures";
 
@@ -9,6 +9,7 @@ const ALL_ON: ReadmeSections = {
   stats: true,
   featured: true,
   streak: true,
+  links: true,
 };
 
 const ALL_OFF: ReadmeSections = {
@@ -18,6 +19,7 @@ const ALL_OFF: ReadmeSections = {
   stats: false,
   featured: false,
   streak: false,
+  links: false,
 };
 
 const BASE_ANALYTICS: ReadmeAnalytics = {
@@ -171,5 +173,36 @@ describe("buildReadme", () => {
     expect(r1).toEqual({ name: "readme", username: "octocat" });
     expect(buildPath(r1)).toBe("/readme/octocat");
     expect(parseRoute(buildPath(r1))).toEqual(r1);
+  });
+
+  it("renders Connect section with safe normalized links and no null/undefined", () => {
+    const connected = {
+      user: user({
+        login: "octocat",
+        blog: "octocat.dev",
+        twitter_username: "octocat",
+        company: "@github",
+        location: "San Francisco",
+      }),
+      repos: [],
+    };
+    const md = buildReadme(connected, BASE_ANALYTICS, {
+      sections: { ...ALL_OFF, links: true },
+      username: "octocat",
+    });
+    expect(md).toContain("## Connect");
+    expect(md).toContain("[octocat.dev](https://octocat.dev)");
+    expect(md).toContain("[@octocat](https://x.com/octocat)");
+    expect(md).toContain("Organization: @github");
+    expect(md).toContain("Location: San Francisco");
+    expect(md).not.toContain("null");
+    expect(md).not.toContain("undefined");
+  });
+
+  it("exposes Minimal, Detailed, and Recruiter presets", () => {
+    expect(Object.keys(README_PRESETS)).toEqual(["minimal", "detailed", "recruiter"]);
+    expect(README_PRESETS.minimal.sections.featured).toBe(false);
+    expect(README_PRESETS.recruiter.sections.links).toBe(true);
+    expect(README_PRESETS.recruiter.sections.featured).toBe(true);
   });
 });
